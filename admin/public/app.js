@@ -299,7 +299,8 @@ const richVal = (id) => { const a = document.getElementById(id + "_area"); retur
 const htmlToMd = (h) => [htmlHeadings(h), htmlText(h), htmlLinks(h), [...String(h || "").matchAll(/<img [^>]*alt="([^"]*)"[^>]*>/gi)].map((m) => `![${m[1]}](x)`).join(" ")].filter(Boolean).join("\n\n");
 function locationScoreInput(d) {
   const lcx = d.content || {};
-  return { ...d, body_md: [d.body_md, ...(lcx.scene || []).map((x, i) => (i === 0 ? "## The local car scene\n\n" : "") + x), (lcx.drives || []).length ? "## Best drives\n\n" + lcx.drives.map((x) => x.title + ". " + x.text).join("\n\n") : "", (lcx.faqs || []).length ? "## Frequently asked questions\n\n" + lcx.faqs.map(([qq, an]) => qq + " " + an).join("\n\n") : "", "[events](/events) [club](/club)"].filter(Boolean).join("\n\n") };
+  const sect = (h, a) => (a || []).length ? `## ${h}\n\n` + a.join("\n\n") : "";
+  return { ...d, body_md: [sect("About the town", lcx.about), sect("Places to go", (lcx.landmarks || []).map((x) => x.name + ". " + x.text)), sect("Motoring heritage", lcx.heritage), sect("Roads", lcx.roads), lcx.parking || "", sect("Through the year", (lcx.events_year || []).map((x) => x.name + ". " + x.text)), d.body_md, ...(lcx.scene || []).map((x, i) => (i === 0 ? "## The local car scene\n\n" : "") + x), (lcx.drives || []).length ? "## Best drives\n\n" + lcx.drives.map((x) => x.title + ". " + x.text).join("\n\n") : "", (lcx.faqs || []).length ? "## Frequently asked questions\n\n" + lcx.faqs.map(([qq, an]) => qq + " " + an).join("\n\n") : "", "[events](/events) [club](/club)"].filter(Boolean).join("\n\n") };
 }
 // events / news / guides → the shape analyse() expects
 const SEO_KINDS = {
@@ -453,6 +454,12 @@ route("/pages/:id", async ({ id }) => {
         <div class="place-only">
           <label class="form-label">At a glance <span class="small text-body-secondary">(up to 4 facts: a short value and what it means)</span></label>
           ${[0, 1, 2, 3].map((i) => `<div class="row g-2 mb-2"><div class="col-5"><input class="form-control" data-stat-n="${i}" value="${esc(lc.stats?.[i]?.[0] || "")}" placeholder="${["Monthly", "About 10 miles", "About 25 miles", "Free"][i]}"></div><div class="col-7"><input class="form-control" data-stat-l="${i}" value="${esc(lc.stats?.[i]?.[1] || "")}" placeholder="${["Breakfast meet", "To Lotus at Hethel", "To Snetterton Circuit", "Morning meets"][i]}"></div></div>`).join("")}
+          <div class="mb-3 mt-3"><label class="form-label" for="lc_about">About the town for drivers <span class="small text-body-secondary">(a blank line between paragraphs)</span></label><textarea class="form-control" id="lc_about" rows="6">${esc((lc.about || []).join("\n\n"))}</textarea></div>
+          <div class="mb-3"><label class="form-label" for="lc_places">Places to drive to <span class="small text-body-secondary">(one per line: Name | distance | one or two sentences)</span></label><textarea class="form-control" id="lc_places" rows="5">${esc((lc.landmarks || []).map((x) => [x.name, x.distance || "", x.text].join(" | ")).join("\n"))}</textarea></div>
+          <div class="mb-3"><label class="form-label" for="lc_heritage">Motoring heritage <span class="small text-body-secondary">(a blank line between paragraphs)</span></label><textarea class="form-control" id="lc_heritage" rows="4">${esc((lc.heritage || []).join("\n\n"))}</textarea></div>
+          <div class="row g-3 mb-3"><div class="col-lg-7"><label class="form-label" for="lc_roads">The roads</label><textarea class="form-control" id="lc_roads" rows="4">${esc((lc.roads || []).join("\n\n"))}</textarea></div><div class="col-lg-5"><label class="form-label" for="lc_parking">Parking for a group</label><textarea class="form-control" id="lc_parking" rows="4">${esc(lc.parking || "")}</textarea></div></div>
+          <div class="mb-3"><label class="form-label" for="lc_year">Car events through the year <span class="small text-body-secondary">(one per line: When | Event | one or two sentences)</span></label><textarea class="form-control" id="lc_year" rows="5">${esc((lc.events_year || []).map((x) => [x.when, x.name, x.text].join(" | ")).join("\n"))}</textarea></div>
+          <div class="mb-3"><label class="form-label" for="lc_neigh">Neighbouring towns <span class="small text-body-secondary">(comma separated, nearest first; their pages show as "Nearby towns")</span></label><input class="form-control" id="lc_neigh" value="${esc((lc.neighbours || []).join(", "))}"></div>
           <div class="mb-3 mt-3"><label class="form-label" for="lc_scene_area">The local car scene</label>${richField("lc_scene", lc.scene_html || (lc.scene || []).map((x) => `<p>${esc(x)}</p>`).join(""), esc, { ai: "scene" })}</div>
           <div class="mb-3"><label class="form-label" for="lc_interests">Popular interests here <span class="small text-body-secondary">(comma separated, e.g. Classic cars, Track days)</span></label><input class="form-control" id="lc_interests" value="${esc((lc.interests || []).join(", "))}"></div>
           <label class="form-label">Best drives <span class="small text-body-secondary">(up to 4)</span></label>
@@ -551,6 +558,12 @@ route("/pages/:id", async ({ id }) => {
     out.stats = [0, 1, 2, 3].map((i) => [$(`[data-stat-n="${i}"]`).value.trim(), $(`[data-stat-l="${i}"]`).value.trim()]).filter(([n]) => n);
     out.scene_html = richVal("lc_scene"); out.scene = htmlText(out.scene_html).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
     out.interests = list("lc_interests");
+    const parasOf = (id) => val(id).split(/\n\s*\n/).map((x) => x.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+    const rows = (id) => val(id).split("\n").map((x) => x.split("|").map((y) => y.trim())).filter((x) => x[0]);
+    out.about = parasOf("lc_about"); out.heritage = parasOf("lc_heritage"); out.roads = parasOf("lc_roads"); out.parking = val("lc_parking").trim();
+    out.landmarks = rows("lc_places").map(([name, distance, ...t]) => ({ name, distance: distance || "", text: t.join(" | ") })).filter((x) => x.text);
+    out.events_year = rows("lc_year").map(([when, name, ...t]) => ({ when, name: name || "", text: t.join(" | ") })).filter((x) => x.name);
+    out.neighbours = list("lc_neigh");
     out.drives = $$("[data-drive]").map((r, i) => ({ title: $('[data-dk="title"]', r).value.trim(), distance: $('[data-dk="distance"]', r).value.trim(), text: $('[data-dk="text"]', r).value.trim(), image: $("#drive_img_" + i).value.trim() })).filter((d) => d.title);
     out.more_places = list("lc_more");
     const car = richVal("lc_car"), nocar = richVal("lc_nocar");

@@ -235,11 +235,13 @@ export async function renderLocation(p) {
 
   const parts = [crumbsHTML(crumbs), hero];
   if (!isHub) {
-    const nav = [["Meets", "#events"], ["Local services", "#services"], ["Map", "#map"], c.scene?.length ? ["Car scene", "#scene"] : null, c.drives?.length ? ["Drives", "#drives"] : null, ["Clubs", "#clubs"], c.faqs?.length ? ["FAQs", "#faqs"] : null].filter(Boolean);
+    const nav = [c.about?.length ? ["About", "#about"] : null, ["Meets", "#events"], ["Local services", "#services"], ["Map", "#map"], c.landmarks?.length ? ["Places to go", "#places"] : null, c.scene?.length ? ["Car scene", "#scene"] : null, c.drives?.length ? ["Drives", "#drives"] : null, c.heritage?.length ? ["Heritage", "#heritage"] : null, c.events_year?.length ? ["Through the year", "#year"] : null, ["Clubs", "#clubs"], c.faqs?.length ? ["FAQs", "#faqs"] : null].filter(Boolean);
     parts.push(`<nav class="hubnav" aria-label="On this page"><div class="wrap">${nav.map(([l, h]) => `<a href="${h}">${E(l)}</a>`).join("")}</div></nav>`);
   }
   if (c.stats?.length) parts.push(sec("At a glance", `<div class="lp-stats">${c.stats.map(([n, l]) => `<div class="lp-stat"><strong>${E(n)}</strong><span>${E(l)}</span></div>`).join("")}</div>`));
 
+  const paras = (a) => (a || []).map((x) => `<p>${E(x)}</p>`).join("");
+  if (!isHub && c.about?.length) parts.push(sec(`About ${E(place)} for drivers`, `<div class="lp-prose lp-about">${paras(c.about)}</div>`, { id: "about" }));
   if (isHub) parts.push(townsFeature(c, eventsAll, placePages || []));
 
   parts.push(sec(isHub ? "Next meets" : `Car meets in and near ${E(place)}`, events.length ? `${nearbyNote ? `<p class="lp-lead">Nothing in ${E(place)} just yet. Here are the nearest upcoming meets.</p>` : ""}<div class="evs">${events.map(eventCard).join("")}</div><div class="btns" style="margin-top:18px"><a class="btn red" href="/events">See all events ${ARROW}</a></div>` : `<p class="lp-empty">No meets scheduled yet. Join the newsletter to hear first.</p>`, { id: "events" }));
@@ -247,19 +249,29 @@ export async function renderLocation(p) {
   if (!isHub) {
     parts.push(servicesSection(place, services || [], listings, p.county));
     parts.push(mapSection(place, events, listings));
+    if (c.landmarks?.length) parts.push(sec(`Places to drive to in and around ${E(place)}`, `<div class="lp-places">${c.landmarks.map((x) => `<div class="lp-place"><h3>${E(x.name)}</h3>${x.distance ? `<span class="lp-place-d">${E(x.distance)}</span>` : ""}<p>${E(x.text)}</p></div>`).join("")}</div>`, { id: "places", lead: "Worth the drive, for a stop on a run or a destination in its own right. Check opening times before you set off." }));
     if (c.scene?.length) {
       const interests = (c.interests || []).map((n) => [n, INTEREST_LINKS[n] ? `/cars/${INTEREST_LINKS[n]}` : "/cars"]);
       parts.push(sec(`The ${E(place)} car scene`, `<div class="lp-split"><div class="lp-prose rich">${c.scene_html ? sanitize(c.scene_html) : c.scene.map((x) => `<p>${E(x)}</p>`).join("")}</div>
         <div class="lp-panel">${interests.length ? `<h3>Popular here</h3>${chips(interests)}` : ""}<h3>Useful guides</h3>${chips([["Your first car meet", "/guides/your-first-car-meet"], ["Before you buy a classic", "/guides/before-you-buy-a-classic"], ["Photographing cars at a meet", "/guides/photographing-cars-at-a-meet"]])}</div></div>`, { id: "scene" }));
     }
     if (c.drives?.length) parts.push(sec(`Best drives from ${E(place)}`, `<div class="lp-drives">${c.drives.map((d) => card({ image: d.image, title: d.title, text: d.text, small: d.distance })).join("")}</div>`, { id: "drives", lead: "Favourite routes for a weekend run. Drive to the conditions and respect the villages you pass through." }));
+    if (c.heritage?.length) parts.push(sec(`Motoring heritage around ${E(place)}`, `<div class="lp-prose">${paras(c.heritage)}</div>`, { id: "heritage" }));
+    if (c.roads?.length || c.parking) parts.push(sec(`Roads and parking in ${E(place)}`, `<div class="lp-split eq"><div class="lp-panel"><h3>The roads</h3>${paras(c.roads)}</div>${c.parking ? `<div class="lp-panel"><h3>Parking for a group</h3><p>${E(c.parking)}</p></div>` : ""}</div>`, { id: "roads" }));
+    if (c.events_year?.length) parts.push(sec(`Car events near ${E(place)} through the year`, `<ol class="lp-year">${c.events_year.map((x) => `<li><span class="lp-year-w">${E(x.when)}</span><div><h3>${E(x.name)}</h3><p>${E(x.text)}</p></div></li>`).join("")}</ol><p class="lp-note">Dates change each year, so check with the organiser before you travel. Our own meets are always on the <a href="/events">events page</a>.</p>`, { id: "year" }));
     parts.push(whatToExpect(place));
     parts.push(sec(`Clubs and hubs near ${E(place)}`, `<div class="lp-cards">${[
       card({ href: `${CLUB}/hubs/${slug(p.county)}`, image: "homepage/com-1.webp", small: "Club hub", title: `${p.county} hub`, text: `Meets, drives, recommendations and car news across ${p.county}.` }),
       card({ href: `${CLUB}/hubs/classic-cars`, image: "homepage/gal-aston.webp", small: "Club hub", title: "Classic cars", text: "Ownership, restoration and runs." }),
       card({ href: `${CLUB}/hubs/track-days`, image: "homepage/rcg.webp", small: "Club hub", title: "Track days", text: "Snetterton dates, set-up and lap times." })].join("")}</div>
       <div class="btns" style="margin-top:18px"><a class="btn red" href="${CLUB}/apply">Join the Cars and Coffee club ${ARROW}</a></div>`, { id: "clubs" }));
-    const towns = isTown ? siblings : children;
+    let towns = isTown ? siblings : children;
+    if (isTown && c.neighbours?.length) {
+      const byTown = new Map((placePages || []).filter((x) => x.town).map((x) => [x.town, x]));
+      const near = c.neighbours.map((n) => byTown.get(n)).filter((x) => x && x.path !== p.path).map((x) => ({ ...x, title: x.town }));
+      const sibIntro = new Map(siblings.map((x) => [x.town, x.intro]));
+      towns = [...near.map((x) => ({ ...x, intro: sibIntro.get(x.town) || "" })), ...siblings.filter((x) => !near.some((n) => n.town === x.town))].slice(0, 6);
+    }
     const townsHTML = towns.length ? `<div class="lp-cards">${towns.map((x) => card({ href: x.path, image: x.hero_image_path || "homepage/ev-breakfast.webp", title: x.town || x.title, text: x.intro ? x.intro.split(". ")[0] + "." : "" })).join("")}</div>` : "";
     const more = (c.more_places || []).filter((n) => !towns.some((x) => x.town === n));
     if (townsHTML || more.length) parts.push(sec(isTown ? "Nearby towns" : `Towns in ${E(p.county)}`, townsHTML + (more.length ? `<h3 style="margin-top:22px">More places</h3>${chips(more.map((n) => [n, `${countyPath(p.county)}/${slug(n)}`]))}` : "")));
