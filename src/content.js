@@ -1,5 +1,5 @@
 // Event, news and guide pages (and their listing pages), rendered from the database inside the homepage's header and footer.
-import { ORG, E, img, ARROW, q, eventCard, EVENT_TYPES, TICKET, money, fmt, nearYou, placesQ } from "./home.js";
+import { ORG, E, img, ARROW, q, eventCard, bizCard, EVENT_TYPES, TICKET, money, fmt, nearYou, placesQ } from "./home.js";
 import { shell, directions, newsletterHTML, crumbsHTML } from "./pages.js";
 import { sanitize, safeUrl } from "./sanitize.js";
 import { carsIndex } from "./standard.js";
@@ -228,22 +228,43 @@ async function guidePage(slug) {
   const [rows, partners] = await Promise.all([q(`guides?select=*&slug=eq.${enc(slug)}&limit=1`), partnersQ()]);
   const g = rows[0]; if (!g) return null;
   const now = new Date().toISOString();
-  const [others, next] = await Promise.all([q(`guides?select=slug,title,intro,image_path,image_alt&id=neq.${g.id}&order=sort&limit=3`), q(`events?select=${evSelect}&ends_at=gte.${now}&order=starts_at&limit=3`)]);
+  const rel = g.related || {};
+  const words = (g.match || []).map((w) => String(w).toLowerCase().replace(/[^a-z0-9 ]/g, "")).filter(Boolean).slice(0, 5);
+  const [others, next, pages, listings, places] = await Promise.all([
+    q(`guides?select=slug,title,intro,image_path,image_alt&id=neq.${g.id}&status=eq.published&order=sort&limit=3`).catch(() => []),
+    words.length ? q(`events?select=${evSelect}&ends_at=gte.${now}&or=(${words.flatMap((w) => [`title.ilike.*${enc(w)}*`, `summary.ilike.*${enc(w)}*`]).join(",")})&order=starts_at&limit=3`).catch(() => []) : q(`events?select=${evSelect}&ends_at=gte.${now}&order=starts_at&limit=3`).catch(() => []),
+    (rel.pages || []).length ? q(`pages?select=path,title,intro,hero_image_path,hero_image_alt,content&status=eq.published&path=in.(${rel.pages.map((x) => `"${enc(x)}"`).join(",")})`).catch(() => []) : [],
+    (rel.services || []).length ? q(`directory_listings?select=slug,name,services,town,image_path,image_alt,featured&or=(${rel.services.map((s) => `services.cs.{${enc(s)}}`).join(",")})&order=featured.desc&limit=3`).catch(() => []) : [],
+    rel.towns ? q("pages?select=path,county,town&page_type=eq.location&status=eq.published&county=not.is.null&order=county,town.nullsfirst").catch(() => []) : []]);
   const rich = body(g);
   const heads = [...rich.matchAll(/<h2>([\s\S]*?)<\/h2>/g)].map((m, i) => ({ id: "s" + (i + 1), text: plain(m[1]) }));
   let n = 0; const withIds = rich.replace(/<h2>/g, () => `<h2 id="s${++n}">`);
   const crumbs = [["Home", "/"], ["Guides", "/guides"], [g.title, `/guides/${g.slug}`]];
+  const relPages = (rel.pages || []).map((x) => pages.find((p) => p.path === x)).filter(Boolean);
+  const kp = (g.key_points || []).filter(Boolean);
+  const faqs = (g.faqs || []).filter((x) => x && x[0] && x[1]);
+  const updated = g.updated_at ? fmt(g.updated_at, { day: "numeric", month: "long", year: "numeric" }) : "";
+  const sec = (id, title, inner, cls = "") => `<section class="lp-sec gd-sec ${cls}" id="${id}"><div class="wrap"><h2>${E(title)}</h2>${inner}</div></section>`;
   const html = [crumbsHTML(crumbs),
-    `<section class="phero"><img class="bg" src="${E(img(g.image_path) || "/homepage/hero.webp")}" alt="${E(g.image_alt || "")}"><div class="wrap"><span class="eyebrow">Guide${g.read_minutes ? ` · ${g.read_minutes} min read` : ""}</span><h1>${E(g.title)}</h1>${g.intro ? `<p>${E(g.intro)}</p>` : ""}</div></section>`,
-    `<section class="lp-sec"><div class="wrap guide-grid">
-      ${heads.length > 2 ? `<nav class="guide-toc" aria-label="In this guide"><strong>In this guide</strong><ol>${heads.map((h) => `<li><a href="#${h.id}">${E(h.text)}</a></li>`).join("")}</ol></nav>` : "<div></div>"}
-      <div class="rich guide-body">${withIds || "<p>Coming soon.</p>"}</div></div></section>`,
-    next.length ? `<section class="lp-sec"><div class="wrap"><h2>Ready for your first meet?</h2><div class="evs">${next.map(eventCard).join("")}</div><div class="btns" style="margin-top:18px"><a class="btn red" href="/events">See all events ${ARROW}</a><a class="btn ghost" href="/car-meets">Car meets by town</a></div></div></section>` : "",
-    others.length ? `<section class="lp-sec"><div class="wrap"><h2>More guides</h2><div class="news-grid">${others.map(guideCard).join("")}</div></div></section>` : "",
-    newsletterHTML()].join("\n");
+    `<section class="phero gd-hero"><img class="bg" src="${E(img(g.image_path) || "/homepage/hero.webp")}" alt="${E(g.image_alt || "")}" fetchpriority="high"><div class="wrap"><span class="eyebrow">${E(g.category || "Guide")}${g.read_minutes ? ` · ${g.read_minutes} min read` : ""}</span><h1>${E(g.title)}</h1>${g.intro ? `<p>${E(g.intro)}</p>` : ""}<p class="gd-meta">${updated ? `Updated ${E(updated)}` : ""}${g.author ? ` · By ${E(g.author)}` : " · By the Cars and Coffee team"}</p></div></section>`,
+    `<section class="lp-sec gd-main"><div class="wrap guide-grid">
+      ${heads.length > 2 ? `<nav class="guide-toc gd-toc" aria-label="In this guide"><strong>In this guide</strong><ol>${heads.map((h) => `<li><a href="#${h.id}">${E(h.text)}</a></li>`).join("")}</ol><div class="gd-prog" aria-hidden="true"><span></span></div>${faqs.length ? `<a class="gd-toc-faq" href="#faq">FAQs</a>` : ""}</nav>` : "<div></div>"}
+      <div class="gd-col">${kp.length ? `<div class="gd-key"><strong>Key points</strong><ul>${kp.map((x) => `<li>${E(x)}</li>`).join("")}</ul></div>` : ""}
+      <div class="rich guide-body">${withIds || "<p>Coming soon.</p>"}</div>
+      <div class="gd-share">${shareBar(`${SITE}/guides/${g.slug}`, g.title, { label: "Share this guide" })}</div></div></div></section>`,
+    relPages.length ? sec("related", "Related to this guide", `<div class="gd-rel">${relPages.map((p) => `<a class="gd-rel-c" href="${E(p.path)}">${p.hero_image_path ? `<img src="${E(img(p.hero_image_path))}" alt="${E(p.hero_image_alt || "")}" loading="lazy" width="600" height="375">` : ""}<span class="pad"><small>${E(p.content?.label || (p.path.startsWith("/cars") ? "Interest" : "Page"))}</small><strong>${E(p.title)}</strong>${p.content?.strap || p.intro ? `<span>${E(p.content?.strap || p.intro)}</span>` : ""}</span></a>`).join("")}</div>`) : "",
+    listings.length ? sec("specialists", "Local specialists", `<div class="bizs">${listings.map(bizCard).join("")}</div><div class="btns" style="margin-top:18px"><a class="btn red" href="/directory">Browse the directory ${ARROW}</a></div>`, "gd-alt") : "",
+    next.length ? sec("events", words.length ? "Coming up" : "Ready for your first meet?", `<div class="evs">${next.map(eventCard).join("")}</div><div class="btns" style="margin-top:18px"><a class="btn red" href="/events">See all events ${ARROW}</a></div>`) : "",
+    places.length ? sec("near", "Near you", `<div class="lp-chips">${places.map((h) => `<a class="lp-chip" href="${E(h.path)}">${E(h.town || h.county)}</a>`).join("")}</div>`, "gd-alt") : "",
+    faqs.length ? sec("faq", "Frequently asked questions", `<div class="lp-faq">${faqs.map(([qq, a]) => `<details><summary>${E(qq)}</summary><p>${E(a)}</p></details>`).join("")}</div>`) : "",
+    others.length ? sec("more", "More guides", `<div class="news-grid">${others.map(guideCard).join("")}</div>`, "gd-alt") : "",
+    newsletterHTML(),
+    `<script>(function(){var b=document.querySelector('.guide-body'),bar=document.querySelector('.gd-prog span');if(!b||!bar)return;var t=false;function u(){t=false;var r=b.getBoundingClientRect(),h=r.height-innerHeight*0.6,p=Math.min(1,Math.max(0,-r.top/(h>0?h:1)));bar.style.width=(p*100).toFixed(1)+'%';}addEventListener('scroll',function(){if(!t){t=true;requestAnimationFrame(u);}},{passive:true});u();
+      var links=[].slice.call(document.querySelectorAll('.gd-toc ol a')),hs=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});function spy(){var on=-1;for(var i=0;i<hs.length;i++){if(hs[i]&&hs[i].getBoundingClientRect().top<140)on=i;}links.forEach(function(a,i){a.classList.toggle('on',i===on);});}addEventListener('scroll',spy,{passive:true});spy();})();</script>`].join("\n");
   const ld = [ldLink(crumbs), { "@context": "https://schema.org", "@type": "Article", headline: g.title, description: g.intro || clip(plain(rich)), dateModified: g.updated_at, datePublished: g.created_at, mainEntityOfPage: `${SITE}/guides/${g.slug}`,
-    image: g.image_path ? [SITE + img(g.image_path)] : undefined, author: ORG, publisher: ORG }];
-  return shell({ title: g.meta_title || `${g.title} | Cars and Coffee UK`, description: g.meta_description || g.intro || clip(plain(rich)), path: `/guides/${g.slug}`, image: g.image_path, ld, main: html, partners });
+    image: g.image_path ? [SITE + img(g.image_path)] : undefined, author: g.author ? { "@type": "Person", name: g.author } : ORG, publisher: ORG }];
+  if (faqs.length) ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map(([qq, a]) => ({ "@type": "Question", name: qq, acceptedAnswer: { "@type": "Answer", text: a } })) });
+  return shell({ title: g.meta_title || `${g.title} | Cars and Coffee UK`, description: g.meta_description || g.intro || clip(plain(rich)), path: `/guides/${g.slug}`, image: g.image_path, ld, main: html, partners, ogType: "article" });
 }
 const guideCard = (g) => `<a class="news-card" href="/guides/${E(g.slug)}">${g.image_path ? `<img src="${E(img(g.image_path))}" alt="${E(g.image_alt || "")}" loading="lazy" width="600" height="340">` : ""}<div class="pad"><small>Guide</small><h3>${E(g.title)}</h3>${g.intro ? `<p>${E(g.intro)}</p>` : ""}<span class="more">Read the guide ${ARROW}</span></div></a>`;
 async function guidesList() {

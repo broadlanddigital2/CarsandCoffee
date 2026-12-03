@@ -3,7 +3,8 @@ import { E } from "./home.js";
 
 // ---------- safe HTML for text written in the admin's visual editor ----------
 // Only simple formatting survives; everything else (scripts, styles, event handlers, unknown tags) is removed.
-const ALLOWED = { p: [], h2: [], h3: [], h4: [], strong: [], b: [], em: [], i: [], u: [], s: [], ul: [], ol: [], li: [], blockquote: [], br: [], hr: [], a: ["href"], img: ["src", "alt", "width", "height"], figure: [], figcaption: [] };
+const ALLOWED = { p: [], h2: [], h3: [], h4: [], strong: [], b: [], em: [], i: [], u: [], s: [], ul: [], ol: [], li: [], blockquote: [], br: [], hr: [], a: ["href"], img: ["src", "alt", "width", "height"], figure: [], figcaption: [], small: [], aside: ["class"], table: [], thead: [], tbody: [], tr: [], th: [], td: [] };
+const CLASSES = { aside: /^(g-tip|g-warn|g-check|g-note)$/ };
 const VOID = new Set(["br", "hr", "img"]);
 const decode = (s) => s.replace(/&#(\d+);?/g, (_, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);?/gi, (_, n) => String.fromCharCode(parseInt(n, 16))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 export const safeUrl = (u, isImg) => {
@@ -32,6 +33,7 @@ export function sanitize(html) {
       if (!ALLOWED[tag].includes(name)) continue;
       if (name === "href" || name === "src") { const u = safeUrl(val, name === "src"); if (!u) continue; attrs.push(`${name}="${E(u)}"`); }
       else if (name === "width" || name === "height") { if (/^\d{1,4}$/.test(val)) attrs.push(`${name}="${val}"`); }
+      else if (name === "class") { if (CLASSES[tag]?.test(decode(val).trim())) attrs.push(`class="${decode(val).trim()}"`); }
       else attrs.push(`${name}="${E(decode(val))}"`);
     }
     if (tag === "a") { if (!attrs.some((x) => x.startsWith("href="))) continue; if (/href="(https?:)?\/\/(?!(?:www\.)?carsandcoffee\.uk|club\.carsandcoffee\.uk)/.test(attrs.join(" "))) attrs.push('rel="noopener"', 'target="_blank"'); }
