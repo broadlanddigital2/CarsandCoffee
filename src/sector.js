@@ -69,14 +69,15 @@ export async function renderSector(p) {
   }
 
   if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
-  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href]) => imgCard(href, src, h, h, t)).join("")}</div>`));
+  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t)).join("")}</div>`));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
   if (c.options?.length) {
-    const ol = c.options_link || ["Find out more", "#events"];
+    let ol = c.options_link || ["Find out more", "#events"];
+    if (ol[1] === "#guides" && !(guides.length + articles.length)) ol = ["Browse all guides", "/guides"];
     const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     add("options", "Options", `<section class="sx-band sx-opts" id="options"><div class="wrap">
       <div class="sx-opts-head"><h2>${E(c.options_title || "Options")}</h2><a class="btn red" href="${E(ol[1])}">${E(ol[0])} ${ARROW}</a></div>
-      <div class="sx-opt-grid">${c.options.map(([h, t]) => `<a class="sx-opt" href="${E(ol[1])}"><span class="sx-opt-n" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span class="sx-opt-b"><strong>${E(h)}</strong><span>${E(t)}</span></span><span class="sx-opt-go">${chev}</span></a>`).join("")}</div>
+      <div class="sx-opt-grid">${c.options.map(([h, t, href]) => { const tick = `<span class="sx-opt-n" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span class="sx-opt-b"><strong>${E(h)}</strong><span>${E(t)}</span></span>`; return href ? `<a class="sx-opt" href="${E(href)}">${tick}<span class="sx-opt-go">${chev}</span></a>` : `<div class="sx-opt is-static">${tick}</div>`; }).join("")}</div>
     </div></section>`);
   }
   if (c.steps?.length) add("process", "", band("process", c.steps_title || "How it works", `<ol class="sx-steps">${c.steps.map(([h, t]) => `<li><strong>${E(h)}</strong>${E(t)}</li>`).join("")}</ol>`));
