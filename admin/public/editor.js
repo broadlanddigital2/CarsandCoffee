@@ -2,7 +2,8 @@
 // Writes simple, clean HTML: headings, bold, italic, lists, quotes, links, images and dividers.
 // The website cleans it again before showing it, so nothing harmful can get through.
 
-const ALLOWED = { P: [], H2: [], H3: [], H4: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [], UL: [], OL: [], LI: [], BLOCKQUOTE: [], BR: [], HR: [], A: ["href"], IMG: ["src", "alt"], FIGURE: [], FIGCAPTION: [] };
+const ALLOWED = { P: [], H2: [], H3: [], H4: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [], UL: [], OL: [], LI: [], BLOCKQUOTE: [], BR: [], HR: [], A: ["href"], IMG: ["src", "alt"], FIGURE: [], FIGCAPTION: [], SMALL: [], ASIDE: ["class"], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: [], TD: [] };
+const BOXES = ["g-tip", "g-warn", "g-check", "g-note"];
 const RENAME = { B: "strong", I: "em", DIV: "p", H1: "h2", H5: "h4", H6: "h4" };
 const DROP = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "NOSCRIPT", "TEMPLATE", "SVG", "MATH", "FORM", "INPUT", "BUTTON", "SELECT", "TEXTAREA", "META", "LINK", "TITLE", "HEAD"]);
 const okUrl = (u, img) => { const v = String(u || "").trim(); return /^(https?:)?\/\//i.test(v) || /^\/(?!\/)/.test(v) || (!img && (/^(mailto|tel):/i.test(v) || v.startsWith("#"))); };
@@ -19,7 +20,7 @@ export function cleanHTML(html) {
       if (tag === "SPAN") { const st = n.getAttribute("style") || ""; if (/font-weight:\s*(bold|[6-9]00)/.test(st)) tag = "STRONG"; else if (/font-style:\s*italic/.test(st)) tag = "EM"; }
       if (!ALLOWED[tag]) { walk(n, out); continue; }
       const el = out.ownerDocument.createElement(tag.toLowerCase());
-      for (const a of ALLOWED[tag]) { const v = n.getAttribute(a); if (v == null) continue; if ((a === "href" || a === "src") && !okUrl(v, a === "src")) continue; el.setAttribute(a, v); }
+      for (const a of ALLOWED[tag]) { const v = n.getAttribute(a); if (v == null) continue; if (a === "class" && !BOXES.includes(v.trim())) continue; if ((a === "href" || a === "src") && !okUrl(v, a === "src")) continue; el.setAttribute(a, v); }
       if (tag === "A" && !el.getAttribute("href")) { walk(n, out); continue; }
       if (tag === "IMG" && !el.getAttribute("src")) continue;
       walk(n, el); out.appendChild(el);
@@ -28,7 +29,7 @@ export function cleanHTML(html) {
   const out = document.implementation.createHTMLDocument("").body;
   walk(doc.body, out);
   // Loose text and inline bits at the top level go into paragraphs
-  const blocks = new Set(["P", "H2", "H3", "H4", "UL", "OL", "BLOCKQUOTE", "HR", "FIGURE", "IMG"]);
+  const blocks = new Set(["P", "H2", "H3", "H4", "UL", "OL", "BLOCKQUOTE", "HR", "FIGURE", "IMG", "ASIDE", "TABLE"]);
   const final = out.ownerDocument.createElement("div"); let para = null;
   for (const n of [...out.childNodes]) {
     if (n.nodeType === 1 && blocks.has(n.tagName)) { para = null; final.appendChild(n); continue; }
@@ -57,6 +58,8 @@ export function richField(id, value, esc, opts = {}) {
       ${B("unlink", SVG('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1M4 4l16 16"/>'), "Remove link")}
       <label class="btn btn-sm rte-b mb-0" title="Add photo" aria-label="Add photo">${SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>')}<input type="file" accept="image/webp,image/jpeg,image/png,image/avif" data-rteimg hidden></label>
       ${B("insertHorizontalRule", SVG('<path d="M4 12h16"/>'), "Divider")}
+      <select class="form-select form-select-sm rte-box" aria-label="Insert a box" style="width:auto"><option value="">Box…</option><option value="g-tip">Tip</option><option value="g-warn">Warning</option><option value="g-check">Checklist</option><option value="g-note">Note</option></select>
+      ${B("table", SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>'), "Insert table")}
       <span class="rte-sep"></span>
       ${B("undo", SVG('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), "Undo")}${B("redo", SVG('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'), "Redo")}
       ${B("removeFormat", SVG('<path d="M6 4h12M10 4 7 20M14 4l-1.5 7M4 20l16-16" />'), "Clear formatting")}
@@ -104,12 +107,16 @@ export function wireRich(root, { upload, onChange, ai }) {
     const capOf = (im) => { const f = im.closest("figure"); return f ? (f.querySelector("figcaption")?.textContent || "") : ""; };
     const openAlt = (im) => { lastImg = im; altPop.hidden = false; altPop.querySelector("[data-alt]").value = im.alt || ""; altPop.querySelector("[data-cap]").value = capOf(im); altPop.querySelector("[data-alt]").focus(); };
     area.addEventListener("click", (e) => { if (e.target.tagName === "IMG") openAlt(e.target); });
+    const boxSel = box.querySelector(".rte-box");
+    if (boxSel) boxSel.onchange = () => { const v = boxSel.value; boxSel.value = ""; if (!v) return; restore(); const t = { "g-tip": "Tip", "g-warn": "Warning", "g-check": "Checklist", "g-note": "Note" }[v];
+      document.execCommand("insertHTML", false, v === "g-check" ? `<aside class="${v}"><strong>${t}</strong><ul><li>First item</li><li>Second item</li></ul></aside><p><br></p>` : `<aside class="${v}"><strong>${t}</strong>Write the ${t.toLowerCase()} here.</aside><p><br></p>`); sync(); };
     blockSel.onchange = () => { restore(); document.execCommand("formatBlock", false, `<${blockSel.value}>`); sync(); };
     box.querySelector(".rte-bar").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
     box.querySelector(".rte-bar").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-cmd]"); if (!btn) return;
       const c = btn.dataset.cmd; area.focus();
       if (c === "link") { keep(); linkPop.hidden = false; const a = getSelection().anchorNode?.parentElement?.closest("a"); linkPop.querySelector("input").value = a ? a.getAttribute("href") : ""; linkPop.querySelector("input").focus(); return; }
+      if (c === "table") { restore(); document.execCommand("insertHTML", false, '<table><thead><tr><th>Heading</th><th>Heading</th><th>Heading</th></tr></thead><tbody><tr><td>Text</td><td>Text</td><td>Text</td></tr><tr><td>Text</td><td>Text</td><td>Text</td></tr></tbody></table><p><br></p>'); sync(); return; }
       if (c === "quote") { const b = blockOf(); document.execCommand("formatBlock", false, b && b.closest("blockquote") ? "<p>" : "<blockquote>"); }
       else document.execCommand(c, false, btn.dataset.val || null);
       sync(); refresh();

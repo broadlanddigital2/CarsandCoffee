@@ -677,6 +677,10 @@ const CONTENT = {
     help: "Practical guides such as Your first car meet. They appear at /guides and can be linked from any page.",
     fields: [F("title", "Title", "text", { required: true }), F("slug", "Address (slug)", "slug", { from: "title" }), F("intro", "Introduction (shown under the title)", "textarea", { ai: "intro" }), F("body_html", "Guide", "rich", { ai: "body" }),
       F("image_path", "Header image", "image"), F("image_alt", "Image description"), F("read_minutes", "Reading time (minutes)", "number"), F("sort", "Order", "number", { def: 100 }), F("status", "Status", "select", { options: ["draft", "published"] }),
+      F("h_extra", "Guide extras", "heading", { note: "Shown around the guide: a Key points box at the top, FAQs at the bottom, and cards linking to related pages, local specialists and towns." }),
+      F("category", "Category label", "text", { ph: "e.g. Buying guide" }), F("author", "Written by", "text", { ph: "Leave empty for the Cars and Coffee team" }),
+      F("key_points", "Key points (one per line)", "lines"), F("faqs", "FAQs (one per line: Question | Answer)", "qa"),
+      F("related", "Related (one per line: a page address like /cars/classic-cars, Service: Restoration, or Towns)", "related"), F("match", "Event keywords (comma separated)", "array", { ph: "classic, restoration" }),
       F("h_seo", "Search engines", "heading", { note: "Optional. Left empty, the title and introduction are used. The SEO score below updates as you type." }), F("focus_keyword", "Focus keyword", "text", { ph: "e.g. first car meet" }), F("meta_title", "Google title", "text", { ai: "meta_title" }), F("meta_description", "Google description", "textarea", { ai: "meta_description" })] },
   faqs: { title: "FAQs", idType: "int", order: ["sort", true], list: ["question", "sort", "published"],
     fields: [F("question", "Question", "text", { required: true }), F("answer", "Answer", "textarea", { required: true }), F("sort", "Order", "number"), F("published", "Published", "bool", { def: true })] },
@@ -932,6 +936,8 @@ route("/content/:table/:id", async ({ table, id }) => {
       case "mylead": return `<input class="form-control" id="${id}" type="email" autocomplete="email" placeholder="e.g. enquiries@yourbusiness.co.uk" data-mylead><div class="form-text">Private: never shown on your page. Leave empty to send enquiries to the Cars and Coffee team, who'll pass them on.</div>`;
       case "lead": return `<input class="form-control" id="${id}" type="email" placeholder="e.g. enquiries@business.co.uk (leave empty to send enquiries to the team)" data-lead><div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="${id}_copy" data-lead-copy><label class="form-check-label small" for="${id}_copy">Also send our team a copy of every enquiry</label></div>`;
       case "lines": return `<textarea class="form-control" id="${id}" rows="${Math.max(3, (v || []).length + 1)}">${esc((v || []).join("\n"))}</textarea>`;
+      case "qa": return `<textarea class="form-control" id="${id}" rows="${Math.max(3, (v || []).length + 1)}">${esc((v || []).map((x) => `${x[0]} | ${x[1]}`).join("\n"))}</textarea>`;
+      case "related": { const r = v || {}; const ls = [...(r.pages || []), ...(r.services || []).map((x) => "Service: " + x), ...(r.towns ? ["Towns"] : [])]; return `<textarea class="form-control" id="${id}" rows="${Math.max(3, ls.length + 1)}">${esc(ls.join("\n"))}</textarea>`; }
       case "options": return `<textarea class="form-control" id="${id}" rows="3" placeholder="Size: S, M, L, XL">${esc((Array.isArray(v) ? v : []).map((o) => `${o.name}: ${(o.values || []).join(", ")}`).join("\n"))}</textarea>`;
       case "socials": return `<textarea class="form-control" id="${id}" rows="3" placeholder="instagram: https://instagram.com/yourshop">${esc(Object.entries(v || {}).map(([k, x]) => `${k}: ${x}`).join("\n"))}</textarea>`;
       case "markdown": return `<textarea class="form-control code" id="${id}" rows="14">${esc(v ?? "")}</textarea>`;
@@ -955,7 +961,7 @@ route("/content/:table/:id", async ({ table, id }) => {
     ${c.help ? `<p class="text-body-secondary">${esc(c.help)}</p>` : ""}
     <div class="card"><div class="card-body"><div class="row g-3">
       ${c.fields.map((f) => f.type === "heading" ? `<div class="col-12 form-section"><h2 class="h5 mb-0">${esc(f.label)}</h2>${f.note ? `<p class="small text-body-secondary mb-0">${esc(f.note)}</p>` : ""}</div>`
-        : `<div class="${["textarea", "markdown", "rich", "lines", "gallery", "readonly_long", "offerings", "hours", "options", "socials"].includes(f.type) ? "col-12" : "col-md-6"}">${f.type === "bool" ? "" : `<label class="form-label" for="f_${f.name}${f.type === "rich" ? "_area" : ""}">${esc(f.label)}${f.required ? ' <span class="text-danger">*</span>' : ""}${f.ai && f.type !== "rich" ? aiBtn(f.ai, "f_" + f.name) : ""}</label>`}${input(f)}</div>`).join("")}
+        : `<div class="${["textarea", "markdown", "rich", "lines", "qa", "related", "gallery", "readonly_long", "offerings", "hours", "options", "socials"].includes(f.type) ? "col-12" : "col-md-6"}">${f.type === "bool" ? "" : `<label class="form-label" for="f_${f.name}${f.type === "rich" ? "_area" : ""}">${esc(f.label)}${f.required ? ' <span class="text-danger">*</span>' : ""}${f.ai && f.type !== "rich" ? aiBtn(f.ai, "f_" + f.name) : ""}</label>`}${input(f)}</div>`).join("")}
     </div></div></div>
     ${SEO_KINDS[table] ? `<div class="card mt-3" id="seo"><div class="card-body"><div class="row g-4">
       <div class="col-lg-6"><h2 class="h5">SEO score</h2><div class="d-flex align-items-center gap-3 mb-2"><div class="score-ring" id="ring">–</div><div><div class="fw-semibold" id="grade"></div><div class="small text-body-secondary">Updates as you type · <span id="wc"></span></div></div></div>
@@ -1040,6 +1046,8 @@ route("/content/:table/:id", async ({ table, id }) => {
       else if (f.type === "hours") { v = {}; for (const [k] of DAYS_ADMIN) { const r = $(`[data-hday="${k}"]`); const closed = $("[data-hclosed]", r).checked, open = $("[data-hopen]", r).value, close = $("[data-hclose]", r).value; if (closed || open || close) v[k] = closed ? { closed: true } : { open, close }; } }
       else if (f.type === "lead") continue;
       else if (f.type === "lines") v = el.value.split("\n").map((s) => s.trim()).filter(Boolean);
+      else if (f.type === "qa") v = el.value.split("\n").map((l) => { const i = l.indexOf("|"); return i < 1 ? null : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }).filter((x) => x && x[0] && x[1]);
+      else if (f.type === "related") { v = { pages: [], services: [], towns: false }; el.value.split("\n").map((l) => l.trim()).filter(Boolean).forEach((l) => { if (/^towns?$/i.test(l)) v.towns = true; else if (/^service:/i.test(l)) v.services.push(l.replace(/^service:\s*/i, "")); else if (l.startsWith("/")) v.pages.push(l); }); }
       else if (f.type === "options") v = el.value.split("\n").map((l) => { const i = l.indexOf(":"); return i < 1 ? null : { name: l.slice(0, i).trim(), values: l.slice(i + 1).split(",").map((x) => x.trim()).filter(Boolean) }; }).filter((o) => o && o.name && o.values.length);
       else if (f.type === "socials") { v = {}; el.value.split("\n").forEach((l) => { const i = l.indexOf(":"); if (i > 0) { const k = l.slice(0, i).trim().toLowerCase().replace(/[^a-z]/g, ""), x = l.slice(i + 1).trim(); if (k && x) v[k] = x; } }); }
       else v = el.value.trim() === "" ? null : el.value.trim();

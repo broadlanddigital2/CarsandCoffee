@@ -178,3 +178,7 @@ h1, h2, h3, .h4, .h5 { color: #1d130f; }
 /* directory editor */
 .off-row{border:1px solid #e3d5c5;border-radius:10px;padding:10px;margin-bottom:8px;background:#fff}
 .hours-ed{display:grid;gap:6px;max-width:560px}.hours-row{display:grid;grid-template-columns:100px 1fr auto 1fr auto;gap:8px;align-items:center}.hours-row>span:first-child{font-weight:600;font-size:14px}
+.rte-area aside{display:block;margin:0 0 1em;padding:12px 16px;border-radius:10px;border:1px solid #e3d8c8}
+.rte-area aside.g-tip{background:#fff7e6;border-color:#f1d9a6}.rte-area aside.g-warn{background:#fdeeee;border-color:#f0c3c3}.rte-area aside.g-note{background:#eef3fa;border-color:#cfdcee}.rte-area aside.g-check{background:#f4faf6;border-color:#bfe0cb}
+.rte-area aside strong:first-child{display:block}
+.rte-area table{width:100%;border-collapse:collapse;margin:0 0 1em}.rte-area th,.rte-area td{border:1px solid #e3d8c8;padding:6px 10px;text-align:left}.rte-area th{background:#f6efe5}
