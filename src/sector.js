@@ -32,6 +32,13 @@ export async function renderSector(p) {
   const [d, partners] = await Promise.all([interestData(p, c), q("partners?select=slug,name,page_path,logo_path,logo_dark_path&order=sort").catch(() => [])]);
   const { events, articles, guides, listings, products, shopsById, related, hubs, towns, firstCat, card, counts } = d;
 
+  // Popular types cards link to their variant pages only once those pages are live
+  const isKid = (h) => /^\/cars\/[a-z0-9-]+\/[a-z0-9-]+$/.test(h || "");
+  if ((c.options || []).some((o) => isKid(o[2]))) {
+    let live = new Set();
+    try { live = new Set((await q(`pages?select=path&page_type=eq.sector&status=eq.published&path=like.${p.path}/*`)).map((x) => x.path)); } catch {}
+    c.options = c.options.map((o) => (isKid(o[2]) && !live.has(o[2]) ? [o[0], o[1], "", ...(o.length > 3 ? [o[3]] : [])] : o));
+  }
   // variant pages (/cars/<parent>/<variant>): parent and siblings for the breadcrumb and the "More in" strip
   let parent = null, sibs = [];
   if (c.parent) {
