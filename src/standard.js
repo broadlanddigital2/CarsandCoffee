@@ -163,7 +163,7 @@ async function interestExtras(p, c) {
 // /cars: interest pages grouped into car services, things to do and car types
 const GROUPS = [["services", "Car services", "Specialists to keep your car looking and running its best."], ["activities", "Things to do", "Ways to get out and enjoy your car, or someone else's."], ["types", "Car types", "Find your people, whatever you drive."]];
 export async function carsIndex() {
-  const [pages, partners] = await Promise.all([q("pages?select=path,title,intro,hero_image_path,hero_image_alt,content&page_type=eq.sector&status=eq.published&order=title"), q("partners?select=slug,name,page_path,logo_path,logo_dark_path&order=sort").catch(() => [])]);
+  const [pages, partners] = await Promise.all([q("pages?select=path,title,intro,hero_image_path,hero_image_alt,content&page_type=eq.sector&status=eq.published&path=not.like./cars/*/*&order=title"), q("partners?select=slug,name,page_path,logo_path,logo_dark_path&order=sort").catch(() => [])]);
   const crumbs = [["Home", "/"], ["Cars", "/cars"]];
   const cardOf = (x) => `<a class="news-card" href="${E(x.path)}">${x.hero_image_path ? `<img src="${E(img(x.hero_image_path))}" alt="${E(x.hero_image_alt || "")}" loading="lazy" width="600" height="340">` : ""}<div class="pad"><h3>${E(x.title)}</h3>${x.intro ? `<p>${E(x.intro)}</p>` : ""}<span class="more">Explore ${ARROW}</span></div></a>`;
   const grouped = GROUPS.map(([k, name, lead]) => [k, name, lead, pages.filter((x) => (x.content?.group || "types") === k)]).filter((g) => g[3].length);

@@ -32,15 +32,26 @@ export async function renderSector(p) {
   const [d, partners] = await Promise.all([interestData(p, c), q("partners?select=slug,name,page_path,logo_path,logo_dark_path&order=sort").catch(() => [])]);
   const { events, articles, guides, listings, products, shopsById, related, hubs, towns, firstCat, card, counts } = d;
 
-  const crumbs = [["Home", "/"], ["Interests", "/cars"], [groupName, `/cars#${g}`], [short, p.path]];
+  // variant pages (/cars/<parent>/<variant>): parent and siblings for the breadcrumb and the "More in" strip
+  let parent = null, sibs = [];
+  if (c.parent) {
+    try {
+      const fam = await q(`pages?select=path,title,content,hero_image_path,hero_image_alt&page_type=eq.sector&status=eq.published&or=(path.eq./cars/${c.parent},path.like./cars/${c.parent}/*)`);
+      parent = fam.find((x) => x.path === `/cars/${c.parent}`) || null;
+      const order = (parent?.content?.options || []).map((o) => o[2]);
+      sibs = fam.filter((x) => x.path !== p.path && x.path !== `/cars/${c.parent}`).sort((a, b) => (order.indexOf(a.path) + 99) % 99 - (order.indexOf(b.path) + 99) % 99);
+    } catch {}
+  }
+  const pShort = parent ? parent.content?.short || parent.title : "";
+  const crumbs = parent ? [["Home", "/"], ["Interests", "/cars"], [pShort, parent.path], [short, p.path]] : [["Home", "/"], ["Interests", "/cars"], [groupName, `/cars#${g}`], [short, p.path]];
   const nav = []; // [id, label] for the jump bar, in page order
   const out = [];
   const add = (id, label, html) => { if (!html) return; if (label) nav.push([id, label]); out.push(html); };
 
   // hero
   const btn = (pair, ghost) => (pair && pair[0] && pair[1] !== "#enquire" ? `<a class="btn ${ghost ? "ghost" : "red"}" href="${E(/^(#|\/|https?:)/.test(pair[1]) ? pair[1] : "#" + pair[1])}">${E(pair[0])}${ghost ? "" : " " + ARROW}</a>` : "");
-  const heroImg = p.hero_image_path || SECTOR_HERO[g] || SECTOR_HERO.types;
-  const hero = `<section class="phero sx-hero">${heroImg ? `<img class="bg" src="${E(img(heroImg))}" alt="${E(p.hero_image_alt || "")}" fetchpriority="high">` : ""}<div class="wrap"><span class="eyebrow">${E(groupName)}</span><h1>${E(p.h1 || p.title)}</h1>${c.strap || p.intro ? `<p>${E(c.strap || p.intro)}</p>` : ""}<div class="btns">${btn(c.primary)}${btn(c.secondary, true)}</div></div></section>`;
+  const heroImg = p.hero_image_path || parent?.hero_image_path || SECTOR_HERO[g] || SECTOR_HERO.types;
+  const hero = `<section class="phero sx-hero">${heroImg ? `<img class="bg" src="${E(img(heroImg))}" alt="${E(p.hero_image_alt || "")}" fetchpriority="high">` : ""}<div class="wrap"><span class="eyebrow">${E(parent ? pShort : groupName)}</span><h1>${E(p.h1 || p.title)}</h1>${c.strap || p.intro ? `<p>${E(c.strap || p.intro)}</p>` : ""}<div class="btns">${btn(c.primary)}${btn(c.secondary, true)}</div></div></section>`;
 
   // At a glance: live counts for this interest; each card jumps to its section (or somewhere useful when there's nothing yet)
   const ICON = {
@@ -69,6 +80,7 @@ export async function renderSector(p) {
   }
 
   if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
+  if (parent) add("more", `More ${pShort.toLowerCase()}`, band("more", `More ${pShort.toLowerCase()}`, `<div class="sx-grid">${sibs.slice(0, 6).map((x, i) => imgCard(x.path, x.hero_image_path || parent.hero_image_path || FALLBACK_IMG[i % 4], x.hero_image_alt || x.title, x.content?.short || x.title, x.content?.strap || "")).join("")}</div><p class="sx-after"><a class="sx-more" href="${E(parent.path)}">Back to ${E(pShort.toLowerCase())} ${ARROW}</a></p>`, "sx-alt"));
   if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t)).join("")}</div>`));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
   if (c.options?.length) {
