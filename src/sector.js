@@ -16,6 +16,12 @@ const paras = (t) => String(t || "").split(/\n\s*\n/).map((x) => x.trim()).filte
 const band = (id, title, inner, cls = "") => `<section class="sx-band ${cls}" id="${id}"><div class="wrap">${title ? `<h2>${E(title)}</h2>` : ""}${inner}</div></section>`;
 const textCard = (h, t, extra = "") => `<div class="sx-card"><div class="pad">${h ? `<h3>${E(h)}</h3>` : ""}${t ? `<p>${E(t)}</p>` : ""}${extra}</div></div>`;
 const imgCard = (href, src, alt, h, t) => `<article class="sx-card">${src ? `<img src="${E(img(src))}" alt="${E(alt || "")}" loading="lazy" width="400" height="300">` : ""}<div class="pad"><h3>${href ? `<a href="${E(href)}">${E(h)}</a>` : E(h)}</h3>${t ? `<p>${E(t)}</p>` : ""}</div></article>`;
+const credit = (cr) => cr && cr.by ? `<span class="sx-credit">Photo: ${cr.src ? `<a href="${E(cr.src)}" rel="nofollow noopener" target="_blank">${E(cr.by)}</a>` : E(cr.by)}${cr.lic ? `, ${cr.lic_url ? `<a href="${E(cr.lic_url)}" rel="license nofollow noopener" target="_blank">${E(cr.lic)}</a>` : E(cr.lic)}` : ""}</span>` : "";
+const feature = (f, i) => {
+  const pic = f.image ? `<figure class="sx-feat-fig"><img src="${E(img(f.image))}" alt="${E(f.alt || f.h)}" loading="lazy" width="720" height="480">${f.caption || f.credit ? `<figcaption>${f.caption ? `<span>${E(f.caption)}</span>` : ""}${credit(f.credit)}</figcaption>` : ""}</figure>` : "";
+  const pts = (f.points || []).length ? `<ul class="sx-feat-pts">${f.points.map((x) => `<li>${E(x)}</li>`).join("")}</ul>` : "";
+  return `<article class="sx-feat${pic ? "" : " no-img"}${i % 2 ? " flip" : ""}" id="${E(f.id || "f" + (i + 1))}">${pic}<div class="sx-feat-txt">${f.kicker ? `<span class="sx-kicker">${E(f.kicker)}</span>` : ""}<h3>${E(f.h)}</h3>${(f.p || []).map((x) => `<p>${E(x)}</p>`).join("")}${pts}</div></article>`;
+};
 const empty = (msg, action = "") => `<div class="sx-box sx-empty"><p>${msg}</p>${action}</div>`;
 
 export async function renderSector(p) {
@@ -62,6 +68,7 @@ export async function renderSector(p) {
     add("intro", "", band("intro", "A quick introduction", `<div class="sx-split"><div class="sx-prose">${intro.map((x) => `<p>${E(x)}</p>`).join("")}</div><aside class="sx-box"><h3>Explore the local scene</h3><p>Find a meet, talk to owners and discover local businesses.</p><p class="sx-links">${local.join("<br>")}</p></aside></div>`));
   }
 
+  if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
   if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href]) => imgCard(href, src, h, h, t)).join("")}</div>`));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
   if (c.options?.length) {
@@ -88,6 +95,8 @@ export async function renderSector(p) {
       <ul class="sx-ck-list">${items}</ul></div>${script}</section>`);
   }
 
+  if (c.local?.items?.length) add("local", "Local", band("local", c.local.title || "In Norfolk and Suffolk", `${c.local.lead ? `<p class="sx-lead">${E(c.local.lead)}</p>` : ""}<div class="sx-local">${c.local.items.map((x) => `<div class="sx-local-i">${x.image ? `<img src="${E(img(x.image))}" alt="${E(x.alt || x.name)}" loading="lazy" width="600" height="375">` : ""}<div class="pad"><h3>${E(x.name)}</h3>${x.where ? `<span class="sx-local-w">${E(x.where)}</span>` : ""}<p>${E(x.text)}</p>${credit(x.credit)}</div></div>`).join("")}</div>`));
+  if (c.year?.length) add("year", "Through the year", band("year", "Through the year", `<ol class="sx-year">${c.year.map((x) => `<li><span class="sx-year-w">${E(x.when)}</span><div><strong>${E(x.name)}</strong><p>${E(x.text)}</p></div></li>`).join("")}</ol><p class="sx-note">Dates move from year to year, so check with the organiser before you travel.</p>`, "sx-alt"));
   add("events", "Events", band("events", "Upcoming events", events.length ? `<div class="evs">${events.map(eventCard).join("")}</div><p class="sx-after"><a class="sx-more" href="/events">View all events ${ARROW}</a></p>` : empty("No matching events coming up just yet.", `<a class="btn red small" href="/events">Browse all events</a>`)));
 
   const dirHref = c.dir ? `/directory/service/${E(c.dir)}` : "/directory";
