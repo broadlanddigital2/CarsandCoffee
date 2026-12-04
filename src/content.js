@@ -200,7 +200,7 @@ async function articlePage(slug) {
   const html = [crumbsHTML(crumbs),
     `<article class="art"><header class="phero art-hero"><img class="bg" src="${E(img(a.image_path) || "/homepage/hero.webp")}" alt="${E(a.image_alt || "")}"><div class="wrap"><span class="eyebrow">${E(a.category || "News")}</span><h1>${E(a.title)}</h1>${a.excerpt ? `<p>${E(a.excerpt)}</p>` : ""}
       <p class="art-meta">${a.author ? `By ${E(a.author)} · ` : ""}${date ? `<time datetime="${E(a.published_at)}">${E(date)}</time>` : ""}${a.read_minutes ? ` · ${a.read_minutes} min read` : ""}${gallery.length ? ` · ${gallery.length} photos` : ""}</p>${shareBar(url, a.title, { light: true })}</div></header>
-      <section class="lp-sec"><div class="wrap ep-grid art-grid"><div class="art-main"><div class="rich">${rich || "<p>Full story coming soon.</p>"}</div>${galleryHTML(gallery, a.title)}<div class="art-end">${shareBar(url, a.title, { label: "Enjoyed this? Share it" })}</div></div>
+      <section class="lp-sec"><div class="wrap ep-grid art-grid"><div class="art-main"><div class="rich guide-body">${rich || "<p>Full story coming soon.</p>"}</div>${galleryHTML(gallery, a.title)}<div class="art-end">${shareBar(url, a.title, { label: "Enjoyed this? Share it" })}</div></div>
         <aside class="art-side">
           ${aheads.length > 2 ? `<nav class="ep-card art-toc" aria-label="In this story"><strong>In this story</strong><ol>${aheads.map((h) => `<li><a href="#${h.id}">${E(h.text)}</a></li>`).join("")}</ol></nav>` : ""}
           ${spec.length ? `<div class="ep-card art-spec"><strong>The car</strong><dl>${spec.map(([k, v]) => `<dt>${E(k)}</dt><dd>${E(v)}</dd>`).join("")}</dl></div>` : ""}
