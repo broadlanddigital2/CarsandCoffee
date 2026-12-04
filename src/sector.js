@@ -15,8 +15,12 @@ const FALLBACK_IMG = ["sectors/card-garage.webp", "sectors/card-meet.webp", "sec
 const paras = (t) => String(t || "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
 const band = (id, title, inner, cls = "") => `<section class="sx-band ${cls}" id="${id}"><div class="wrap">${title ? `<h2>${E(title)}</h2>` : ""}${inner}</div></section>`;
 const textCard = (h, t, extra = "") => `<div class="sx-card"><div class="pad">${h ? `<h3>${E(h)}</h3>` : ""}${t ? `<p>${E(t)}</p>` : ""}${extra}</div></div>`;
-const imgCard = (href, src, alt, h, t, cr) => `<article class="sx-card">${src ? `<img src="${E(img(src))}" alt="${E(alt || "")}" loading="lazy" width="400" height="300">` : ""}<div class="pad"><h3>${href ? `<a href="${E(href)}">${E(h)}</a>` : E(h)}</h3>${t ? `<p>${E(t)}</p>` : ""}${credit(cr)}</div></article>`;
+const imgCard = (href, src, alt, h, t, cr) => tile({ href, src, alt, h, t, cr, cta: "Explore" });
 let credit;
+const tile = ({ href, src, alt, h, t, cr, tag, cta }) => { const inner = `${src ? `<div class="ph"><img src="${E(img(src))}" alt="${E(alt || h)}" width="600" height="300" loading="lazy">${tag ? `<span class="tag feat-tag">${E(tag)}</span>` : ""}</div>` : ""}<div class="bizb">${!src && tag ? `<span class="sx-tile-k">${E(tag)}</span>` : ""}<h3>${E(h)}</h3>${t ? `<p class="${t.length > 48 ? "sx-tile-d" : "svc"}">${E(t)}</p>` : ""}${cr ? `<p class="meta">${credit(cr)}</p>` : ""}${href ? `<span class="more">${E(cta || "Find out more")} ${ARROW}</span>` : ""}</div>`;
+  return `<article class="biz sx-tile">${href ? `<a href="${E(href)}">${inner}</a>` : `<div>${inner}</div>`}</article>`; };
+const tiles = (arr) => `<div class="bizs">${arr.join("")}</div>`;
+
 credit = (cr) => cr && cr.ai ? `<span class="sx-credit">Illustration: AI-generated</span>` : cr && cr.by ? `<span class="sx-credit">Photo: ${cr.src ? `<a href="${E(cr.src)}" rel="nofollow noopener" target="_blank">${E(cr.by)}</a>` : E(cr.by)}${cr.lic ? `, ${cr.lic_url ? `<a href="${E(cr.lic_url)}" rel="license nofollow noopener" target="_blank">${E(cr.lic)}</a>` : E(cr.lic)}` : ""}</span>` : "";
 const feature = (f, i) => {
   const pic = f.image ? `<figure class="sx-feat-fig"><img src="${E(img(f.image))}" alt="${E(f.alt || f.h)}" loading="lazy" width="720" height="480">${f.caption || f.credit ? `<figcaption>${f.caption ? `<span>${E(f.caption)}</span>` : ""}${credit(f.credit)}</figcaption>` : ""}</figure>` : "";
@@ -88,14 +92,16 @@ export async function renderSector(p) {
   }
 
   if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
-  if (parent) add("more", `More ${pShort.toLowerCase()}`, band("more", `More ${pShort.toLowerCase()}`, `<div class="sx-grid">${sibs.slice(0, 6).map((x, i) => imgCard(x.path, x.hero_image_path || parent.hero_image_path || FALLBACK_IMG[i % 4], x.hero_image_alt || x.title, x.content?.short || x.title, x.content?.strap || "")).join("")}</div><p class="sx-after"><a class="sx-more" href="${E(parent.path)}">Back to ${E(pShort.toLowerCase())} ${ARROW}</a></p>`, "sx-alt"));
-  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href, cr]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t, cr)).join("")}</div>`));
+  if (parent) add("more", `More ${pShort.toLowerCase()}`, band("more", `More ${pShort.toLowerCase()}`, `${tiles(sibs.slice(0, 6).map((x, i) => imgCard(x.path, x.hero_image_path || parent.hero_image_path || FALLBACK_IMG[i % 4], x.hero_image_alt || x.title, x.content?.short || x.title, x.content?.strap || "") ))}<p class="sx-after"><a class="sx-more" href="${E(parent.path)}">Back to ${E(pShort.toLowerCase())} ${ARROW}</a></p>`, "sx-alt"));
+  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", tiles(c.types.map(([h, t, src, href, cr]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t, cr)))));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
   if (c.options?.length) {
     let ol = c.options_link || ["Find out more", "#events"];
     if (ol[1] === "#guides" && !(guides.length + articles.length)) ol = ["Browse all guides", "/guides"];
     const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-    add("options", c.options_title || "Options", `<section class="sx-band sx-opts" id="options"><div class="wrap">
+    const optHead = `<div class="sx-opts-head"><h2>${E(c.options_title || "Options")}</h2><a class="btn red" href="${E(ol[1])}">${E(ol[0])} ${ARROW}</a></div>`;
+    if (c.options.some((o) => o[3])) add("options", c.options_title || "Options", `<section class="sx-band" id="options"><div class="wrap">${optHead}${tiles(c.options.map(([h, t, href, pic]) => tile({ href, src: pic ? pic.path || pic : "", alt: pic?.alt, h, t, cr: pic?.credit, cta: "Explore" })))}</div></section>`);
+    else add("options", c.options_title || "Options", `<section class="sx-band sx-opts" id="options"><div class="wrap">
       <div class="sx-opts-head"><h2>${E(c.options_title || "Options")}</h2><a class="btn red" href="${E(ol[1])}">${E(ol[0])} ${ARROW}</a></div>
       <div class="sx-opt-grid${c.options.some((o) => o[3]) ? " has-img" : ""}">${c.options.map(([h, t, href, pic]) => { const tick = `<span class="sx-opt-n" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span class="sx-opt-b"><strong>${E(h)}</strong><span>${E(t)}</span></span>`; if (pic) { const inner = `<img src="${E(img(pic.path || pic))}" alt="${E(pic.alt || h)}" loading="lazy" width="600" height="450"><span class="sx-optc-b"><strong>${E(h)}</strong><span>${E(t)}</span>${credit(pic.credit)}</span>${href ? `<span class="sx-opt-go">${chev}</span>` : ""}`; return href ? `<a class="sx-optc" href="${E(href)}">${inner}</a>` : `<div class="sx-optc">${inner}</div>`; }
       return href ? `<a class="sx-opt" href="${E(href)}">${tick}<span class="sx-opt-go">${chev}</span></a>` : `<div class="sx-opt is-static">${tick}</div>`; }).join("")}</div>
@@ -117,7 +123,7 @@ export async function renderSector(p) {
       <ul class="sx-ck-list">${items}</ul></div>${script}</section>`);
   }
 
-  if (c.local?.items?.length) add("local", "Local", band("local", c.local.title || "In Norfolk and Suffolk", `${c.local.lead ? `<p class="sx-lead">${E(c.local.lead)}</p>` : ""}<div class="sx-local">${c.local.items.map((x) => `<div class="sx-local-i">${x.image ? `<img src="${E(img(x.image))}" alt="${E(x.alt || x.name)}" loading="lazy" width="600" height="375">` : ""}<div class="pad"><h3>${E(x.name)}</h3>${x.where ? `<span class="sx-local-w">${E(x.where)}</span>` : ""}<p>${E(x.text)}</p>${credit(x.credit)}</div></div>`).join("")}</div>`));
+  if (c.local?.items?.length) add("local", "Local", band("local", c.local.title || "In Norfolk and Suffolk", `${c.local.lead ? `<p class="sx-lead">${E(c.local.lead)}</p>` : ""}${tiles(c.local.items.map((x) => tile({ href: x.href, src: x.image, alt: x.alt, h: x.name, t: x.text, cr: x.credit, tag: x.where })))}`));
   if (c.year?.length) add("year", "Through the year", band("year", "Through the year", `<ol class="sx-year">${c.year.map((x) => `<li><span class="sx-year-w">${E(x.when)}</span><div><strong>${E(x.name)}</strong><p>${E(x.text)}</p></div></li>`).join("")}</ol><p class="sx-note">Dates move from year to year, so check with the organiser before you travel.</p>`, "sx-alt"));
   add("events", "Events", band("events", "Upcoming events", events.length ? `<div class="evs">${events.map(eventCard).join("")}</div><p class="sx-after"><a class="sx-more" href="/events">View all events ${ARROW}</a></p>` : empty("No matching events coming up just yet.", `<a class="btn red small" href="/events">Browse all events</a>`)));
 
@@ -146,7 +152,7 @@ export async function renderSector(p) {
   if (c.faqs?.length) add("faq", "FAQs", band("faq", "Frequently asked questions", `<div class="lp-faq">${c.faqs.map(([qq, a]) => `<details><summary>${E(qq)}</summary><p>${E(a)}</p></details>`).join("")}</div>`));
 
   if (c.hero_credit) out.push(`<div class="wrap sx-herocredit">Header ${credit(c.hero_credit).replace('<span class="sx-credit">', "<span>")}</div>`);
-  if (related.length) add("related", "", band("related", "Related interests", `<div class="sx-grid four">${related.slice(0, 4).map((r, i) => imgCard(r.path, r.hero_image_path || FALLBACK_IMG[i % 4], r.hero_image_alt || r.title, r.title, `Explore ${r.title.toLowerCase()}`)).join("")}</div><p class="sx-after"><a class="sx-more" href="/cars">All interests ${ARROW}</a></p>`));
+  if (related.length) add("related", "", band("related", "Related interests", `${tiles(related.slice(0, 3).map((r, i) => imgCard(r.path, r.hero_image_path || FALLBACK_IMG[i % 4], r.hero_image_alt || r.title, r.title, r.content?.strap || `Explore ${r.title.toLowerCase()}`)))}<p class="sx-after"><a class="sx-more" href="/cars">All interests ${ARROW}</a></p>`));
 
   nav.push(["newsletter", "Newsletter"]);
   const jump = `<nav class="sx-jump" aria-label="On this page"><div class="wrap">${nav.map(([id, l]) => `<a href="#${id}">${E(l)}</a>`).join("")}<select aria-label="Jump to a section" onchange="if(this.value){var t=document.getElementById(this.value);if(t)t.scrollIntoView({behavior:'smooth'});this.value='';}"><option value="">Jump to…</option>${nav.map(([id, l]) => `<option value="${id}">${E(l)}</option>`).join("")}</select></div></nav>
