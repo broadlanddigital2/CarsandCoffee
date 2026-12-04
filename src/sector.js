@@ -23,10 +23,15 @@ const tile = ({ href, src, alt, h, t, cr, tag, cta }) => { const inner = `${src 
 const tiles = (arr) => `<div class="bizs">${arr.join("")}</div>`;
 
 credit = (cr) => cr && cr.ai ? `<span class="sx-credit">Illustration: AI-generated</span>` : cr && cr.by ? `<span class="sx-credit">Photo: ${cr.src ? `<a href="${E(cr.src)}" rel="nofollow noopener" target="_blank">${E(cr.by)}</a>` : E(cr.by)}${cr.lic ? `, ${cr.lic_url ? `<a href="${E(cr.lic_url)}" rel="license nofollow noopener" target="_blank">${E(cr.lic)}</a>` : E(cr.lic)}` : ""}</span>` : "";
+const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const feature = (f, i) => {
   const pic = f.image ? `<figure class="sx-feat-fig"><img src="${E(img(f.image))}" alt="${E(f.alt || f.h)}" loading="lazy" width="720" height="480">${f.caption || f.credit ? `<figcaption>${f.caption ? `<span>${E(f.caption)}</span>` : ""}${credit(f.credit)}</figcaption>` : ""}</figure>` : "";
   const pts = (f.points || []).length ? `<ul class="sx-feat-pts">${f.points.map((x) => `<li>${E(x)}</li>`).join("")}</ul>` : "";
-  return `<article class="sx-feat${pic ? "" : " no-img"}${i % 2 ? " flip" : ""}" id="${E(f.id || "f" + (i + 1))}">${pic}<div class="sx-feat-txt">${f.kicker ? `<span class="sx-kicker">${E(f.kicker)}</span>` : ""}<h3>${E(f.h)}</h3>${(f.p || []).map((x) => `<p>${E(x)}</p>`).join("")}${pts}</div></article>`;
+  if (!pic) {
+    const side = (f.points || []).length ? `<aside class="sx-know-side"><strong>${TICK}Key points</strong><ul>${f.points.map((x) => `<li>${E(x)}</li>`).join("")}</ul></aside>` : "";
+    return `<article class="sx-know${side ? "" : " wide"}" id="${E(f.id || "f" + (i + 1))}"><div class="sx-know-main"><span class="sx-know-n">${String(i + 1).padStart(2, "0")}</span>${f.kicker ? `<span class="sx-kicker">${E(f.kicker)}</span>` : ""}<h3>${E(f.h)}</h3><div class="sx-know-p">${(f.p || []).map((x) => `<p>${E(x)}</p>`).join("")}</div></div>${side}</article>`;
+  }
+  return `<article class="sx-feat${i % 2 ? " flip" : ""}" id="${E(f.id || "f" + (i + 1))}">${pic}<div class="sx-feat-txt">${f.kicker ? `<span class="sx-kicker">${E(f.kicker)}</span>` : ""}<h3>${E(f.h)}</h3>${(f.p || []).map((x) => `<p>${E(x)}</p>`).join("")}${pts}</div></article>`;
 };
 const empty = (msg, action = "") => `<div class="sx-box sx-empty"><p>${msg}</p>${action}</div>`;
 
@@ -92,7 +97,7 @@ export async function renderSector(p) {
     add("intro", "", band("intro", "A quick introduction", `<div class="sx-split"><div class="sx-prose">${intro.map((x) => `<p>${E(x)}</p>`).join("")}</div><aside class="sx-box"><h3>Explore the local scene</h3><p>Find a meet, talk to owners and discover local businesses.</p><p class="sx-links">${local.join("<br>")}</p></aside></div>`));
   }
 
-  if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
+  if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}${c.features.every((f) => !f.image) && c.features.length > 1 ? `<nav class="sx-know-nav" aria-label="In this section">${c.features.map((f, i) => `<a href="#${E(f.id || "f" + (i + 1))}"><b>${String(i + 1).padStart(2, "0")}</b>${E(f.kicker || f.h)}</a>`).join("")}</nav>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
   if (parent) add("more", `More ${pShort.toLowerCase()}`, band("more", `More ${pShort.toLowerCase()}`, `${tiles(sibs.slice(0, 6).map((x, i) => imgCard(x.path, x.hero_image_path || parent.hero_image_path || FALLBACK_IMG[i % 4], x.hero_image_alt || x.title, x.content?.short || x.title, x.content?.strap || "") ))}<p class="sx-after"><a class="sx-more" href="${E(parent.path)}">Back to ${E(pShort.toLowerCase())} ${ARROW}</a></p>`, "sx-alt"));
   if (c.types?.length) add("types", c.types_title || "Find your type", band("types", c.types_title || "Find your type", tiles(c.types.map(([h, t, src, href, cr]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t, cr)))));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
