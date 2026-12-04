@@ -15,8 +15,9 @@ const FALLBACK_IMG = ["sectors/card-garage.webp", "sectors/card-meet.webp", "sec
 const paras = (t) => String(t || "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
 const band = (id, title, inner, cls = "") => `<section class="sx-band ${cls}" id="${id}"><div class="wrap">${title ? `<h2>${E(title)}</h2>` : ""}${inner}</div></section>`;
 const textCard = (h, t, extra = "") => `<div class="sx-card"><div class="pad">${h ? `<h3>${E(h)}</h3>` : ""}${t ? `<p>${E(t)}</p>` : ""}${extra}</div></div>`;
-const imgCard = (href, src, alt, h, t) => `<article class="sx-card">${src ? `<img src="${E(img(src))}" alt="${E(alt || "")}" loading="lazy" width="400" height="300">` : ""}<div class="pad"><h3>${href ? `<a href="${E(href)}">${E(h)}</a>` : E(h)}</h3>${t ? `<p>${E(t)}</p>` : ""}</div></article>`;
-const credit = (cr) => cr && cr.by ? `<span class="sx-credit">Photo: ${cr.src ? `<a href="${E(cr.src)}" rel="nofollow noopener" target="_blank">${E(cr.by)}</a>` : E(cr.by)}${cr.lic ? `, ${cr.lic_url ? `<a href="${E(cr.lic_url)}" rel="license nofollow noopener" target="_blank">${E(cr.lic)}</a>` : E(cr.lic)}` : ""}</span>` : "";
+const imgCard = (href, src, alt, h, t, cr) => `<article class="sx-card">${src ? `<img src="${E(img(src))}" alt="${E(alt || "")}" loading="lazy" width="400" height="300">` : ""}<div class="pad"><h3>${href ? `<a href="${E(href)}">${E(h)}</a>` : E(h)}</h3>${t ? `<p>${E(t)}</p>` : ""}${credit(cr)}</div></article>`;
+let credit;
+credit = (cr) => cr && cr.ai ? `<span class="sx-credit">Illustration: AI-generated</span>` : cr && cr.by ? `<span class="sx-credit">Photo: ${cr.src ? `<a href="${E(cr.src)}" rel="nofollow noopener" target="_blank">${E(cr.by)}</a>` : E(cr.by)}${cr.lic ? `, ${cr.lic_url ? `<a href="${E(cr.lic_url)}" rel="license nofollow noopener" target="_blank">${E(cr.lic)}</a>` : E(cr.lic)}` : ""}</span>` : "";
 const feature = (f, i) => {
   const pic = f.image ? `<figure class="sx-feat-fig"><img src="${E(img(f.image))}" alt="${E(f.alt || f.h)}" loading="lazy" width="720" height="480">${f.caption || f.credit ? `<figcaption>${f.caption ? `<span>${E(f.caption)}</span>` : ""}${credit(f.credit)}</figcaption>` : ""}</figure>` : "";
   const pts = (f.points || []).length ? `<ul class="sx-feat-pts">${f.points.map((x) => `<li>${E(x)}</li>`).join("")}</ul>` : "";
@@ -88,7 +89,7 @@ export async function renderSector(p) {
 
   if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
   if (parent) add("more", `More ${pShort.toLowerCase()}`, band("more", `More ${pShort.toLowerCase()}`, `<div class="sx-grid">${sibs.slice(0, 6).map((x, i) => imgCard(x.path, x.hero_image_path || parent.hero_image_path || FALLBACK_IMG[i % 4], x.hero_image_alt || x.title, x.content?.short || x.title, x.content?.strap || "")).join("")}</div><p class="sx-after"><a class="sx-more" href="${E(parent.path)}">Back to ${E(pShort.toLowerCase())} ${ARROW}</a></p>`, "sx-alt"));
-  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t)).join("")}</div>`));
+  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", `<div class="sx-grid four">${c.types.map(([h, t, src, href, cr]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t, cr)).join("")}</div>`));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
   if (c.options?.length) {
     let ol = c.options_link || ["Find out more", "#events"];
@@ -144,6 +145,7 @@ export async function renderSector(p) {
 
   if (c.faqs?.length) add("faq", "FAQs", band("faq", "Frequently asked questions", `<div class="lp-faq">${c.faqs.map(([qq, a]) => `<details><summary>${E(qq)}</summary><p>${E(a)}</p></details>`).join("")}</div>`));
 
+  if (c.hero_credit) out.push(`<div class="wrap sx-herocredit">Header ${credit(c.hero_credit).replace('<span class="sx-credit">', "<span>")}</div>`);
   if (related.length) add("related", "", band("related", "Related interests", `<div class="sx-grid four">${related.slice(0, 4).map((r, i) => imgCard(r.path, r.hero_image_path || FALLBACK_IMG[i % 4], r.hero_image_alt || r.title, r.title, `Explore ${r.title.toLowerCase()}`)).join("")}</div><p class="sx-after"><a class="sx-more" href="/cars">All interests ${ARROW}</a></p>`));
 
   nav.push(["newsletter", "Newsletter"]);
