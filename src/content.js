@@ -50,7 +50,7 @@ export async function loadContent(path) {
 }
 export async function renderContent({ kind, slug, ics }) {
   if (kind === "events") return slug ? (ics ? eventIcs(slug) : eventPage(slug)) : eventsList();
-  if (kind === "news") return slug ? (await articlePage(slug)) || (await categoryPage(slug)) : newsList();
+  if (kind === "news") return slug ? (slug === "your-story" ? storyForm() : (await articlePage(slug)) || (await categoryPage(slug))) : newsList();
   if (kind === "galleries") return slug ? galleryPage(slug) : galleriesList();
   if (kind === "cars") return carsIndex();
   if (kind === "directory") { const { a, b, params } = arguments[0];
@@ -183,10 +183,16 @@ async function eventIcs(slug) {
 async function articlePage(slug) {
   const [rows, partners] = await Promise.all([q(`articles?select=*&slug=eq.${enc(slug)}&limit=1`), partnersQ()]);
   const a = rows[0]; if (!a) return null;
-  const [related, nextRows] = await Promise.all([q(`articles?select=slug,title,category,excerpt,image_path,image_alt,published_at,read_minutes&id=neq.${a.id}&order=published_at.desc&limit=3`),
-    q(`events?select=slug,title,starts_at,venue&ends_at=gte.${new Date().toISOString()}&order=starts_at&limit=1`)]);
+  const relPaths = (a.related_pages || []).filter((x) => typeof x === "string" && x.startsWith("/")).slice(0, 6);
+  const [related, nextRows, relPages, relGuides] = await Promise.all([q(`articles?select=slug,title,category,excerpt,image_path,image_alt,published_at,read_minutes&status=eq.published&id=neq.${a.id}&order=published_at.desc&limit=20`).then((r) => [...r.filter((x) => x.category && x.category === a.category), ...r.filter((x) => x.category !== a.category)].slice(0, 3)),
+    q(`events?select=slug,title,starts_at,venue&ends_at=gte.${new Date().toISOString()}&order=starts_at&limit=1`),
+    relPaths.filter((x) => !x.startsWith("/guides/")).length ? q(`pages?select=path,title,intro,hero_image_path,hero_image_alt,content&status=eq.published&path=in.(${relPaths.filter((x) => !x.startsWith("/guides/")).map((x) => `"${enc(x)}"`).join(",")})`).catch(() => []) : [],
+    relPaths.filter((x) => x.startsWith("/guides/")).length ? q(`guides?select=${GSEL}&status=eq.published&slug=in.(${relPaths.filter((x) => x.startsWith("/guides/")).map((x) => enc(x.slice(8))).join(",")})`).catch(() => []) : []]);
   const nextEv = nextRows[0];
-  const rich = body(a);
+  const rich0 = body(a);
+  const aheads = [...rich0.matchAll(/<h2>([\s\S]*?)<\/h2>/g)].map((m, i) => ({ id: "s" + (i + 1), text: plain(m[1]) }));
+  let an = 0; const rich = rich0.replace(/<h2>/g, () => `<h2 id="s${++an}">`);
+  const spec = (a.spec || []).filter((x) => x && x[0] && x[1]);
   const crumbs = [["Home", "/"], ["News", "/news"], [a.title, `/news/${a.slug}`]];
   const date = a.published_at ? fmt(a.published_at, { day: "numeric", month: "long", year: "numeric" }) : "";
   const url = `${SITE}/news/${a.slug}`;
@@ -196,10 +202,14 @@ async function articlePage(slug) {
       <p class="art-meta">${a.author ? `By ${E(a.author)} · ` : ""}${date ? `<time datetime="${E(a.published_at)}">${E(date)}</time>` : ""}${a.read_minutes ? ` · ${a.read_minutes} min read` : ""}${gallery.length ? ` · ${gallery.length} photos` : ""}</p>${shareBar(url, a.title, { light: true })}</div></header>
       <section class="lp-sec"><div class="wrap ep-grid art-grid"><div class="art-main"><div class="rich">${rich || "<p>Full story coming soon.</p>"}</div>${galleryHTML(gallery, a.title)}<div class="art-end">${shareBar(url, a.title, { label: "Enjoyed this? Share it" })}</div></div>
         <aside class="art-side">
+          ${aheads.length > 2 ? `<nav class="ep-card art-toc" aria-label="In this story"><strong>In this story</strong><ol>${aheads.map((h) => `<li><a href="#${h.id}">${E(h.text)}</a></li>`).join("")}</ol></nav>` : ""}
+          ${spec.length ? `<div class="ep-card art-spec"><strong>The car</strong><dl>${spec.map(([k, v]) => `<dt>${E(k)}</dt><dd>${E(v)}</dd>`).join("")}</dl></div>` : ""}
           <div class="ep-card"><div class="art-join"><h3>Into this kind of thing?</h3><p>Join the Cars and Coffee club to share your own car, post photos and chat with members.</p><a class="btn red small" href="${CLUB}/apply">Join the club ${ARROW}</a></div></div>
           ${nextEv ? `<div class="ep-card art-next"><small>Next meet</small><h3><a href="/events/${E(nextEv.slug)}">${E(nextEv.title)}</a></h3><p>${E(longDate(nextEv.starts_at))} · ${E(nextEv.venue)}</p><a class="btn ghost small" href="/events/${E(nextEv.slug)}">See details</a></div>` : ""}
+          <div class="ep-card art-tell"><h3>Got a car with a story?</h3><p>Restoration, build, family heirloom or daily classic: we would love to hear about it.</p><a class="btn ghost small" href="/news/your-story">Tell us your story ${ARROW}</a></div>
         </aside></div></section></article>`,
-    related.length ? `<section class="lp-sec"><div class="wrap"><h2>More stories</h2><div class="rc-grid">${related.map(newsCard).join("")}</div><div class="btns" style="margin-top:18px"><a class="btn red" href="/news">All news ${ARROW}</a></div></div></section>` : "",
+    relPages.length || relGuides.length ? `<section class="lp-sec gd-alt"><div class="wrap"><h2>Related to this story</h2><div class="rc-grid">${[...relGuides.map((g) => readCard(g, "guide")), ...relPages.map((p) => `<a class="rc" href="${E(p.path)}" style="--c:#c00d0d"><span class="rc-ph">${p.hero_image_path ? `<img src="${E(img(p.hero_image_path))}" alt="${E(p.hero_image_alt || "")}" loading="lazy" width="600" height="375">` : ""}<span class="rc-kind">${p.path.startsWith("/cars") ? "Interest" : "Area"}</span></span><span class="rc-b"><small class="rc-k">${E(p.content?.label || "Explore")}</small><strong class="rc-t">${E(p.title)}</strong>${p.content?.strap || p.intro ? `<span class="rc-x">${E(p.content?.strap || p.intro)}</span>` : ""}</span></a>`)].join("")}</div></div></section>` : "",
+    related.length ? `<section class="lp-sec"><div class="wrap"><h2>${a.category ? `More ${E(a.category.toLowerCase())} and other stories` : "More stories"}</h2><div class="rc-grid">${related.map(newsCard).join("")}</div><div class="btns" style="margin-top:18px"><a class="btn red" href="/news">All news ${ARROW}</a></div></div></section>` : "",
     newsletterHTML()].join("\n");
   const ld = [ldLink(crumbs), { "@context": "https://schema.org", "@type": "NewsArticle", headline: a.title, description: a.excerpt || clip(plain(rich)), datePublished: a.published_at, mainEntityOfPage: url,
     image: [a.image_path, ...gallery.map((x) => x.src)].filter(Boolean).slice(0, 6).map((x) => (x.startsWith("http") ? x : SITE + img(x))), author: { "@type": a.author && a.author !== "Cars and Coffee team" ? "Person" : "Organization", name: a.author || "Cars and Coffee UK" },
@@ -208,6 +218,26 @@ async function articlePage(slug) {
 }
 const newsCard = (a) => readCard(a, "story");
 const newsCardOld = (a) => `<a class="news-card" href="/news/${E(a.slug)}">${a.image_path ? `<img src="${E(img(a.image_path))}" alt="${E(a.image_alt || "")}" loading="lazy" width="600" height="340">` : ""}<div class="pad"><small>${E(a.category || "News")}${a.published_at ? ` · ${E(fmt(a.published_at, { day: "numeric", month: "short", year: "numeric" }))}` : ""}</small><h3>${E(a.title)}</h3>${a.excerpt ? `<p>${E(a.excerpt)}</p>` : ""}<span class="more">Read more ${ARROW}</span></div></a>`;
+
+async function storyForm() {
+  const partners = await partnersQ();
+  const crumbs = [["Home", "/"], ["News", "/news"], ["Tell us your story", "/news/your-story"]];
+  const html = [crumbsHTML(crumbs),
+    `<section class="lp-sec news-top"><div class="wrap ep-grid"><div><span class="eyebrow red">Share your car</span><h1 class="page-h1">Tell us your story</h1><p class="lp-lead">Restorations, builds, cars handed down through families, track projects or the classic you drive every day. Tell us about it and we may feature it in our stories.</p>
+      <form class="story-f" id="story-f" novalidate><div class="story-row"><label>Your name<input name="name" required maxlength="120" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label></div>
+      <div class="story-row"><label>Your car<input name="car" maxlength="160" placeholder="e.g. 1979 VW Golf GTI"></label><label>Town<input name="town" maxlength="80" placeholder="e.g. Dereham"></label></div>
+      <label>Your story<textarea name="story" rows="8" required minlength="40" maxlength="6000" placeholder="How did you find the car? What have you done to it? What do you love about it?"></textarea></label>
+      <label>Link to photos (optional)<input name="photos" type="url" maxlength="500" placeholder="A shared album or folder link"></label>
+      <label class="story-ck"><input type="checkbox" name="consent" required> I'm happy for Cars and Coffee UK to contact me about my story. We won't publish anything without checking with you first.</label>
+      <input type="text" name="cc_hp" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+      <button class="btn red" type="submit">Send my story ${ARROW}</button><p class="story-msg" role="status" hidden></p></form></div>
+      <aside class="art-side"><div class="ep-card"><h3>What happens next?</h3><ol class="story-steps"><li>We read every story.</li><li>If it's a good fit, we'll get in touch to arrange photos and a chat.</li><li>You check the write-up before it goes live.</li></ol></div></aside></div></section>`,
+    `<script>(function(){var f=document.getElementById('story-f'),m=f.querySelector('.story-msg');f.onsubmit=function(e){e.preventDefault();var d=Object.fromEntries(new FormData(f));d.consent=!!f.consent.checked;
+      if(!f.checkValidity()){f.reportValidity();return;}var b=f.querySelector('button');b.disabled=true;
+      fetch('/api/story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(function(r){return r.json()}).then(function(r){m.hidden=false;if(r.ok){f.reset();m.textContent="Thanks! We've got your story and will be in touch.";m.className='story-msg ok';}else{m.textContent=r.error||'Sorry, that did not send.';m.className='story-msg err';}b.disabled=false;}).catch(function(){m.hidden=false;m.textContent='Sorry, that did not send. Please try again.';b.disabled=false;});};})();</script>`,
+    newsletterHTML()].join("\n");
+  return shell({ title: "Tell us your car's story | Cars and Coffee UK", description: "Share your restoration, build or classic car story with Cars and Coffee UK in Norfolk and Suffolk. We may feature it in our stories.", path: "/news/your-story", ld: [ldLink(crumbs)], main: html, partners });
+}
 async function newsList() {
   const [arts, partners] = await Promise.all([q("articles?select=slug,title,category,excerpt,image_path,image_alt,published_at,read_minutes,featured&order=published_at.desc&limit=60"), partnersQ()]);
   const crumbs = [["Home", "/"], ["News", "/news"]];
@@ -220,6 +250,7 @@ async function newsList() {
     rest.length ? `<section class="lp-sec"><div class="wrap">${cats.length > 1 ? `<div class="ev-filter" role="group" aria-label="Filter stories"><button class="on" data-c="">All</button>${cats.map((c) => `<button data-c="${E(c)}">${E(c)}</button>`).join("")}</div>` : ""}
       <div class="rc-grid">${rest.map((a) => newsCard(a).replace('data-c="story"', `data-c="${E(a.category || "")}"`)).join("")}</div>
       <script>(function(){var b=document.querySelectorAll('.ev-filter button');b.forEach(function(x){x.onclick=function(){b.forEach(function(y){y.classList.toggle('on',y===x)});var c=x.getAttribute('data-c');document.querySelectorAll('.rc[data-c]').forEach(function(n){n.hidden=c&&n.getAttribute('data-c')!==c;});};});})();</script></div></section>` : "",
+    `<section class="lp-sec gd-alt"><div class="wrap story-cta"><div><h2>Got a car with a story?</h2><p>Tell us about your restoration, build or favourite classic. We may feature it here.</p></div><a class="btn red" href="/news/your-story">Tell us your story ${ARROW}</a></div></section>`,
     newsletterHTML()].join("\n");
   const ld = [ldLink(crumbs), { "@context": "https://schema.org", "@type": "CollectionPage", name: "News and stories", url: `${SITE}/news` }];
   return shell({ title: "Car news and stories | Cars and Coffee UK", description: "Restorations, racing, members' cars and practical classic car guides from the Cars and Coffee community in Norfolk and Suffolk.", path: "/news", ld, main: html, partners });

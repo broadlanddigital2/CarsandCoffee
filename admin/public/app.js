@@ -112,6 +112,7 @@ function navHTML() {
     ${item("/content/venues", "pin", "Venues")}
     ${item("/content/articles", "news", "News")}
     ${item("/content/guides", "page", "Guides")}
+    ${item("/content/story_submissions", "page", "Story submissions")}
     ${item("/content/faqs", "faq", "FAQs")}
     ${item("/content/partners", "star", "Partners")}
     ${item("/content/partner_features", "star", "Partner features")}
@@ -672,6 +673,8 @@ const CONTENT = {
       F("excerpt", "Summary (shown on cards and under the headline)", "textarea", { ai: "summary" }), F("body_html", "Article", "rich", { ai: "body" }), F("image_path", "Main photo (the header)", "image"), F("image_alt", "Main photo description"),
       F("gallery", "Photo gallery (shown under the article; visitors can open each photo full screen)", "gallery"), F("read_minutes", "Reading time (minutes)", "number"),
       F("featured", "Featured on the homepage", "bool"), F("status", "Status", "select", { options: ["draft", "published"] }), F("published_at", "Publish date", "date"),
+      F("h_story", "Story extras", "heading", { note: "Optional. A spec box beside the story and cards linking to related interest, town and guide pages." }),
+      F("spec", "Car spec box (one per line: Label | Value, e.g. Engine | 1.6 GTI)", "qa"), F("related_pages", "Related pages (one address per line, e.g. /cars/hot-hatches or /guides/how-to-start-a-restoration)", "lines"),
       F("h_seo", "Search engines", "heading", { note: "Optional. Left empty, the headline and summary are used. The SEO score below updates as you type." }), F("focus_keyword", "Focus keyword", "text", { ph: "e.g. classic car restoration" }), F("meta_title", "Google title", "text", { ai: "meta_title" }), F("meta_description", "Google description", "textarea", { ai: "meta_description" })] },
   guides: { title: "Guides", order: ["sort", true], list: ["title", "slug", "sort", "status"], view: "/guides/",
     help: "Practical guides such as Your first car meet. They appear at /guides and can be linked from any page.",
@@ -682,6 +685,9 @@ const CONTENT = {
       F("key_points", "Key points (one per line)", "lines"), F("faqs", "FAQs (one per line: Question | Answer)", "qa"),
       F("related", "Related (one per line: a page address like /cars/classic-cars, Service: Restoration, or Towns)", "related"), F("match", "Event keywords (comma separated)", "array", { ph: "classic, restoration" }),
       F("h_seo", "Search engines", "heading", { note: "Optional. Left empty, the title and introduction are used. The SEO score below updates as you type." }), F("focus_keyword", "Focus keyword", "text", { ph: "e.g. first car meet" }), F("meta_title", "Google title", "text", { ai: "meta_title" }), F("meta_description", "Google description", "textarea", { ai: "meta_description" })] },
+  story_submissions: { title: "Story submissions", idType: "int", order: ["created_at", false], list: ["name", "car", "town", "status", "created_at"],
+    help: "Stories sent in through Tell us your story on the website. Contact the owner before writing anything up.",
+    fields: [F("name", "Name", "readonly"), F("email", "Email", "readonly"), F("car", "Car", "readonly"), F("town", "Town", "readonly"), F("story", "Their story", "readonly_long"), F("photos_url", "Photo link", "readonly"), F("status", "Status", "select", { options: ["new", "contacted", "published", "declined"] })] },
   faqs: { title: "FAQs", idType: "int", order: ["sort", true], list: ["question", "sort", "published"],
     fields: [F("question", "Question", "text", { required: true }), F("answer", "Answer", "textarea", { required: true }), F("sort", "Order", "number"), F("published", "Published", "bool", { def: true })] },
   partners: { title: "Partners", order: ["sort", true], list: ["name", "tagline", "sort", "active"],
