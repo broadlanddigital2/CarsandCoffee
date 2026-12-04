@@ -4,7 +4,7 @@ import { E } from "./home.js";
 // ---------- safe HTML for text written in the admin's visual editor ----------
 // Only simple formatting survives; everything else (scripts, styles, event handlers, unknown tags) is removed.
 const ALLOWED = { p: [], h2: [], h3: [], h4: [], strong: [], b: [], em: [], i: [], u: [], s: [], ul: [], ol: [], li: [], blockquote: [], br: [], hr: [], a: ["href"], img: ["src", "alt", "width", "height"], figure: [], figcaption: [], small: [], aside: ["class"], table: [], thead: [], tbody: [], tr: [], th: [], td: [] };
-const CLASSES = { aside: /^(g-tip|g-warn|g-check|g-note)$/ };
+const CLASSES = { aside: /^(g-tip|g-warn|g-check|g-note|g-calc-budget|g-calc-restoration)$/ };
 const VOID = new Set(["br", "hr", "img"]);
 const decode = (s) => s.replace(/&#(\d+);?/g, (_, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);?/gi, (_, n) => String.fromCharCode(parseInt(n, 16))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 export const safeUrl = (u, isImg) => {

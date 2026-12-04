@@ -3,7 +3,7 @@
 // The website cleans it again before showing it, so nothing harmful can get through.
 
 const ALLOWED = { P: [], H2: [], H3: [], H4: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [], UL: [], OL: [], LI: [], BLOCKQUOTE: [], BR: [], HR: [], A: ["href"], IMG: ["src", "alt"], FIGURE: [], FIGCAPTION: [], SMALL: [], ASIDE: ["class"], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: [], TD: [] };
-const BOXES = ["g-tip", "g-warn", "g-check", "g-note"];
+const BOXES = ["g-tip", "g-warn", "g-check", "g-note", "g-calc-budget", "g-calc-restoration"];
 const RENAME = { B: "strong", I: "em", DIV: "p", H1: "h2", H5: "h4", H6: "h4" };
 const DROP = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "NOSCRIPT", "TEMPLATE", "SVG", "MATH", "FORM", "INPUT", "BUTTON", "SELECT", "TEXTAREA", "META", "LINK", "TITLE", "HEAD"]);
 const okUrl = (u, img) => { const v = String(u || "").trim(); return /^(https?:)?\/\//i.test(v) || /^\/(?!\/)/.test(v) || (!img && (/^(mailto|tel):/i.test(v) || v.startsWith("#"))); };
@@ -58,7 +58,7 @@ export function richField(id, value, esc, opts = {}) {
       ${B("unlink", SVG('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1M4 4l16 16"/>'), "Remove link")}
       <label class="btn btn-sm rte-b mb-0" title="Add photo" aria-label="Add photo">${SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>')}<input type="file" accept="image/webp,image/jpeg,image/png,image/avif" data-rteimg hidden></label>
       ${B("insertHorizontalRule", SVG('<path d="M4 12h16"/>'), "Divider")}
-      <select class="form-select form-select-sm rte-box" aria-label="Insert a box" style="width:auto"><option value="">Box…</option><option value="g-tip">Tip</option><option value="g-warn">Warning</option><option value="g-check">Checklist</option><option value="g-note">Note</option></select>
+      <select class="form-select form-select-sm rte-box" aria-label="Insert a box" style="width:auto"><option value="">Box…</option><option value="g-tip">Tip</option><option value="g-warn">Warning</option><option value="g-check">Checklist</option><option value="g-note">Note</option><option value="g-calc-budget">Budget calculator</option><option value="g-calc-restoration">Restoration calculator</option></select>
       ${B("table", SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>'), "Insert table")}
       <span class="rte-sep"></span>
       ${B("undo", SVG('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), "Undo")}${B("redo", SVG('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'), "Redo")}
@@ -108,7 +108,7 @@ export function wireRich(root, { upload, onChange, ai }) {
     const openAlt = (im) => { lastImg = im; altPop.hidden = false; altPop.querySelector("[data-alt]").value = im.alt || ""; altPop.querySelector("[data-cap]").value = capOf(im); altPop.querySelector("[data-alt]").focus(); };
     area.addEventListener("click", (e) => { if (e.target.tagName === "IMG") openAlt(e.target); });
     const boxSel = box.querySelector(".rte-box");
-    if (boxSel) boxSel.onchange = () => { const v = boxSel.value; boxSel.value = ""; if (!v) return; restore(); const t = { "g-tip": "Tip", "g-warn": "Warning", "g-check": "Checklist", "g-note": "Note" }[v];
+    if (boxSel) boxSel.onchange = () => { const v = boxSel.value; boxSel.value = ""; if (!v) return; restore(); const t = { "g-tip": "Tip", "g-warn": "Warning", "g-check": "Checklist", "g-note": "Note", "g-calc-budget": "First-year budget calculator", "g-calc-restoration": "Restoration budget calculator" }[v];
       document.execCommand("insertHTML", false, v === "g-check" ? `<aside class="${v}"><strong>${t}</strong><ul><li>First item</li><li>Second item</li></ul></aside><p><br></p>` : `<aside class="${v}"><strong>${t}</strong>Write the ${t.toLowerCase()} here.</aside><p><br></p>`); sync(); };
     blockSel.onchange = () => { restore(); document.execCommand("formatBlock", false, `<${blockSel.value}>`); sync(); };
     box.querySelector(".rte-bar").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });

@@ -106,8 +106,8 @@ export async function interestData(p, c) {
   const ors = (cols) => "or=(" + words.flatMap((w) => cols.map((col) => `${col}.ilike.*${enc(w)}*`)).join(",") + ")";
   const [events, articles, guides, listings] = await Promise.all([
     words.length ? q(`events?select=*&ends_at=gte.${now}&${ors(["title", "summary", "event_type"])}&order=starts_at&limit=3`).catch(() => []) : [],
-    words.length ? q(`articles?select=slug,title,excerpt,category,image_path,image_alt,published_at&${ors(["title", "excerpt", "category"])}&order=published_at.desc&limit=3`).catch(() => []) : [],
-    words.length ? q(`guides?select=slug,title,intro,image_path,image_alt&${ors(["title", "intro", "body_html"])}&order=sort&limit=3`).catch(() => []) : [],
+    words.length ? q(`articles?select=slug,title,excerpt,category,image_path,image_alt,published_at,read_minutes&status=eq.published&${ors(["title", "excerpt", "category"])}&order=published_at.desc&limit=3`).catch(() => []) : [],
+    Promise.all([q(`guides?select=slug,title,intro,image_path,image_alt,category,read_minutes,updated_at&status=eq.published&related->pages=cs.${enc(JSON.stringify([p.path]))}&order=sort&limit=3`).catch(() => []), words.length ? q(`guides?select=slug,title,intro,image_path,image_alt,category,read_minutes,updated_at&status=eq.published&${ors(["title", "intro", "body_html"])}&order=sort&limit=6`).catch(() => []) : []]).then(([a, b]) => [...a, ...b.filter((x) => !a.some((y) => y.slug === x.slug))].slice(0, 3)),
     (c.services || []).length ? q(`directory_listings?select=slug,name,services,town,image_path,image_alt,featured&or=(${c.services.map((s) => `services.cs.{${enc(s)}}`).join(",")})&limit=6`).catch(() => []) : [],
   ]);
   // true totals for the "At a glance" cards (the lists above are capped)

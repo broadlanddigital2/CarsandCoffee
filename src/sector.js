@@ -3,6 +3,7 @@
 // products, guides, related interests and local hubs are live data. Bands with nothing real to show either
 // collapse or show an honest empty state (never illustrative "sample" cards).
 import { E, img, ARROW, q, eventCard, bizCard } from "./home.js";
+import { readCard } from "./cards.js";
 import { shell, crumbsHTML, newsletterHTML } from "./pages.js";
 import { productCard } from "./shop.js";
 import { interestData, SECTOR_HERO } from "./standard.js";
@@ -144,8 +145,8 @@ export async function renderSector(p) {
 
   add("hub", "Club", band("hub", `Join the ${short.toLowerCase()} hub`, `<p>Sign in to join the conversation, share your car or ask the club a question.</p><div class="btns"><a class="btn red" href="${CLUB}/${c.hub ? "hubs/" + E(c.hub) : "apply"}">Join the club</a><a class="btn ghost" href="${CLUB}/login">Sign in</a></div>`, "sx-dark"));
 
-  const reads = [...guides.map((x) => card(`/guides/${x.slug}`, x.image_path, x.image_alt, "Guide", x.title, x.intro)), ...articles.map((a) => card(`/news/${a.slug}`, a.image_path, a.image_alt, a.category || "News", a.title, a.excerpt))];
-  add("guides", "Guides", band("guides", "Guides and stories", reads.length ? `<div class="news-grid">${reads.slice(0, 6).join("")}</div>` : empty("We're writing guides for this topic now.", `<a class="btn red small" href="/guides">Browse all guides</a>`)));
+  const reads = [...guides.slice(0, 3).map((x) => readCard(x, "guide")), ...articles.slice(0, 3).map((a) => readCard(a, "story"))];
+  add("guides", "Guides", band("guides", "Guides and stories", reads.length ? `<div class="rc-grid">${reads.join("")}</div><p class="sx-after"><a class="sx-more" href="/guides">All guides ${ARROW}</a> <a class="sx-more" href="/news">All stories ${ARROW}</a></p>` : empty("We're writing guides for this topic now.", `<a class="btn red small" href="/guides">Browse all guides</a>`)));
 
   if (hubs.length) add("near", "", band("near", "Near you", `<div class="lp-chips">${[...hubs, ...towns].map((h) => `<a class="lp-chip" href="${E(h.path)}">${E(h.town || h.county)}</a>`).join("")}<a class="lp-chip" href="/car-meets">All areas</a></div>`));
 
