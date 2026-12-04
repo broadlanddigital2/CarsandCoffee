@@ -94,7 +94,7 @@ export async function renderSector(p) {
 
   if (c.features?.length) add("guide", "Guide", band("guide", c.features_title || `Your guide to ${short.toLowerCase()}`, `${c.features_lead ? `<p class="sx-lead">${E(c.features_lead)}</p>` : ""}<div class="sx-feats">${c.features.map(feature).join("")}</div>`));
   if (parent) add("more", `More ${pShort.toLowerCase()}`, band("more", `More ${pShort.toLowerCase()}`, `${tiles(sibs.slice(0, 6).map((x, i) => imgCard(x.path, x.hero_image_path || parent.hero_image_path || FALLBACK_IMG[i % 4], x.hero_image_alt || x.title, x.content?.short || x.title, x.content?.strap || "") ))}<p class="sx-after"><a class="sx-more" href="${E(parent.path)}">Back to ${E(pShort.toLowerCase())} ${ARROW}</a></p>`, "sx-alt"));
-  if (c.types?.length) add("types", "Find your type", band("types", "Find your type", tiles(c.types.map(([h, t, src, href, cr]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t, cr)))));
+  if (c.types?.length) add("types", c.types_title || "Find your type", band("types", c.types_title || "Find your type", tiles(c.types.map(([h, t, src, href, cr]) => imgCard(href && !/^#(options|guides)$/.test(href) ? href : "", src, h, h, t, cr)))));
   if (c.know?.length) add("know", "", band("know", "What to know", `<div class="sx-grid">${c.know.map(([h, t]) => textCard(h, t)).join("")}</div>`));
   if (c.options?.length) {
     let ol = c.options_link || ["Find out more", "#events"];
