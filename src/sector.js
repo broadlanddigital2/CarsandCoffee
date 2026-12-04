@@ -77,7 +77,7 @@ export async function renderSector(p) {
   const glance = [
     counts.events ? ["events", counts.events, counts.events === 1 ? "Upcoming event" : "Upcoming events", "#events", "See the dates"] : ["events", "", "Upcoming events", "/events", "Browse all events", "New dates added often"],
     counts.listings ? ["listings", counts.listings, counts.listings === 1 ? "Local specialist" : "Local specialists", "#specialists", "Find a specialist"] : ["listings", "", "Local specialists", "/directory/list-your-business", "List your business free", "Be the first listed"],
-    counts.products ? ["products", counts.products, counts.products === 1 ? "Shop product" : "Shop products", "#shop", "Shop the range"] : ["hub", "", `${short} hub`, "#hub", "Join the conversation", "Free for members"],
+    counts.products ? ["products", counts.products, counts.products === 1 ? "Shop product" : "Shop products", "#shop", "Shop the range"] : ["hub", "", `${parent ? (parent.content?.short || parent.title) : short} hub`, "#hub", "Join the conversation", "Free for members"],
     counts.reads ? ["reads", counts.reads, counts.reads === 1 ? "Guide or story" : "Guides and stories", "#guides", "Start reading"] : ["reads", "", "Guides and stories", "/guides", "Browse all guides", "More on the way"],
   ];
   add("facts", "", band("facts", "At a glance", `<div class="sx-stats sx-glances">${glance.map(([k, n, label, href, cta, note]) => `<a class="sx-glance${n ? "" : " is-empty"}" href="${E(href)}">
@@ -143,7 +143,7 @@ export async function renderSector(p) {
   const quotes = (c.quotes || []).filter((x) => x && x.text && x.approved);
   if (quotes.length) add("quotes", "", band("quotes", "What members say", `<div class="sx-grid">${quotes.map((x) => `<figure class="sx-card sx-quote"><div class="pad"><blockquote>${E(x.text)}</blockquote>${x.name ? `<figcaption>${E(x.name)}</figcaption>` : ""}</div></figure>`).join("")}</div>`));
 
-  add("hub", "Club", band("hub", `Join the ${short.toLowerCase()} hub`, `<p>Sign in to join the conversation, share your car or ask the club a question.</p><div class="btns"><a class="btn red" href="${CLUB}/${c.hub ? "hubs/" + E(c.hub) : "apply"}">Join the club</a><a class="btn ghost" href="${CLUB}/login">Sign in</a></div>`, "sx-dark"));
+  add("hub", "Club", band("hub", `Join the ${(parent ? (parent.content?.short || parent.title) : short).toLowerCase()} hub`, `<p>Sign in to join the conversation, share your car or ask the club a question.</p><div class="btns"><a class="btn red" href="${CLUB}/${c.hub ? "hubs/" + E(c.hub) : "apply"}">Join the club</a><a class="btn ghost" href="${CLUB}/login">Sign in</a></div>`, "sx-dark"));
 
   const reads = [...guides.slice(0, 3).map((x) => readCard(x, "guide")), ...articles.slice(0, 3).map((a) => readCard(a, "story"))];
   add("guides", "Guides", band("guides", "Guides and stories", reads.length ? `<div class="rc-grid">${reads.join("")}</div><p class="sx-after"><a class="sx-more" href="/guides">All guides ${ARROW}</a> <a class="sx-more" href="/news">All stories ${ARROW}</a></p>` : empty("We're writing guides for this topic now.", `<a class="btn red small" href="/guides">Browse all guides</a>`)));
